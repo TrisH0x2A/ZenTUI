@@ -1,0 +1,47 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct ToggleSwitch {
+    label: char*,
+    on: bool,
+    focused: bool,
+}
+
+impl ToggleSwitch {
+    fn new(label: char*, on: bool) -> ToggleSwitch {
+        let t: ToggleSwitch;
+        t.label = label;
+        t.on = on;
+        t.focused = false;
+        return t;
+    }
+    
+    fn focus(self, f: bool) -> ToggleSwitch {
+        self.focused = f;
+        return self;
+    }
+    
+    fn toggle(self) {
+        self.on = !self.on;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            if (self->focused) {
+                if (self->on) {
+                    snprintf(buf, sizeof(buf), "\033[1m%s \033[48;2;0;200;0m\033[38;2;255;255;255m [ ON ] \033[0m", self->label);
+                } else {
+                    snprintf(buf, sizeof(buf), "\033[1m%s \033[48;2;100;100;100m\033[38;2;200;200;200m [ OFF ] \033[0m", self->label);
+                }
+            } else {
+                if (self->on) {
+                    snprintf(buf, sizeof(buf), "\033[38;2;150;150;150m%s \033[48;2;0;100;0m\033[38;2;200;200;200m [ ON ] \033[0m", self->label);
+                } else {
+                    snprintf(buf, sizeof(buf), "\033[38;2;150;150;150m%s \033[48;2;50;50;50m\033[38;2;150;150;150m [ OFF ] \033[0m", self->label);
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

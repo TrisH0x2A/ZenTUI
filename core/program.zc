@@ -1,0 +1,125 @@
+import "./message.zc"
+import "std/string.zc"
+import "std/time.zc"
+
+include <stdio.h>
+include <stdlib.h>
+include <unistd.h>
+include <fcntl.h>
+include <termios.h>
+include <sys/ioctl.h>
+include <string.h>
+
+struct Program {
+    width: int,
+    height: int,
+    oldt: void*, // store termios state
+}
+
+impl Program {
+    fn new() -> Program {
+        let p: Program;
+        p.width = 80;
+        p.height = 24;
+        return p;
+    }
+
+    fn init(self) {
+        raw {
+            printf("\033[?25l\033[?7l"); // Hide cursor, disable line wrap
+            printf("\033[2J\033[H"); // Clear screen
+            fflush(stdout);
+            
+            struct termios* oldt_ptr = malloc(sizeof(struct termios));
+            tcgetattr(STDIN_FILENO, oldt_ptr);
+            self->oldt = (void*)oldt_ptr;
+            
+            struct termios newt = *oldt_ptr;
+            newt.c_lflag &= ~(ICANON | ECHO);
+            tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+        }
+        self.update_size();
+    }
+
+    fn shutdown(self) {
+        raw {
+            printf("\033[?25h\033[?7h"); // Show cursor, enable line wrap
+            printf("\033[2J\033[H"); // Clear screen
+            printf("\033[0m"); // Reset colors
+            fflush(stdout);
+            
+            if (self->oldt) {
+                tcsetattr(STDIN_FILENO, TCSANOW, (struct termios*)self->oldt);
+                free(self->oldt);
+            }
+        }
+    }
+
+    fn update_size(self) {
+        raw {
+            struct winsize ws;
+            if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) != -1) {
+                self->width = ws.ws_col;
+                self->height = ws.ws_row;
+            }
+        }
+    }
+
+    fn render(self, view_str: String) {
+        raw {
+            printf("\033[H");
+            char* p = view_str.vec.data;
+            while (*p) {
+                if (*p == '\n') {
+                    printf("\033[K\n");
+                } else {
+                    putchar(*p);
+                }
+                p++;
+            }
+            printf("\033[K\033[J");
+            fflush(stdout);
+        }
+        view_str.free();
+    }
+
+    fn poll_msg(self) -> Msg {
+        let key: int = 0;
+        raw {
+            int flags = fcntl(STDIN_FILENO, F_GETFL, 0);
+            fcntl(STDIN_FILENO, F_SETFL, flags | O_NONBLOCK);
+
+            char c;
+            if (read(STDIN_FILENO, &c, 1) > 0) {
+                if (c == '\033') {
+                    char seq[2];
+                    if (read(STDIN_FILENO, &seq[0], 1) == 1 && seq[0] == '[') {
+                        if (read(STDIN_FILENO, &seq[1], 1) == 1) {
+                            if (seq[1] == 'C') key = 1004; // Right arrow
+                            else if (seq[1] == 'D') key = 1003; // Left arrow
+                            else if (seq[1] == 'A') key = 1001; // Up arrow
+                            else if (seq[1] == 'B') key = 1002; // Down arrow
+                        }
+                    } else {
+                        // Escape pressed
+                        key = 27;
+                    }
+                } else {
+                    key = (int)c;
+                }
+            }
+
+            fcntl(STDIN_FILENO, F_SETFL, flags);
+            
+        }
+        
+        if key != 0 {
+            if key == 'q' || key == 3 { // 'q' or Ctrl+C
+                return Msg::new_quit();
+            }
+            return Msg::new_key(key, key);
+        }
+        
+        return Msg::new_none();
+    }
+}

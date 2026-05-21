@@ -1,0 +1,77 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Separator {
+    width: int,
+    label: char*,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    style: int, // 0=single, 1=double, 2=thick, 3=dots
+}
+
+impl Separator {
+    fn new(width: int) -> Separator {
+        let s: Separator;
+        s.width = width;
+        s.label = NULL;
+        s.color_r = 80;
+        s.color_g = 80;
+        s.color_b = 100;
+        s.style = 0;
+        return s;
+    }
+
+    fn with_label(self, lbl: char*) -> Separator {
+        self.label = lbl;
+        return self;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Separator {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn with_style(self, s: int) -> Separator {
+        self.style = s;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[2048];
+        raw {
+            int p = 0;
+            char* ch;
+            switch (self->style) {
+                case 1: ch = "═"; break;
+                case 2: ch = "━"; break;
+                case 3: ch = "·"; break;
+                default: ch = "─"; break;
+            }
+
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm", self->color_r, self->color_g, self->color_b);
+
+            if (self->label && self->label[0]) {
+                int lbl_len = (int)strlen(self->label);
+                int left_dashes = (self->width - lbl_len - 2) / 2;
+                int right_dashes = self->width - lbl_len - 2 - left_dashes;
+                for (int i = 0; i < left_dashes; i++)
+                    p += snprintf(buf + p, sizeof(buf) - p, "%s", ch);
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    " \033[38;2;180;180;200m\033[1m%s\033[0m\033[38;2;%d;%d;%dm ",
+                    self->label, self->color_r, self->color_g, self->color_b);
+                for (int i = 0; i < right_dashes; i++)
+                    p += snprintf(buf + p, sizeof(buf) - p, "%s", ch);
+            } else {
+                for (int i = 0; i < self->width; i++)
+                    p += snprintf(buf + p, sizeof(buf) - p, "%s", ch);
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+        }
+        return String::new((char*)buf);
+    }
+}

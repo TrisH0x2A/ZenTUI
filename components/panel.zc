@@ -1,0 +1,103 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Panel {
+    title: char*,
+    width: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Panel {
+    fn new(title: char*, width: int) -> Panel {
+        let p: Panel;
+        p.title = title;
+        p.width = width;
+        p.color_r = 100;
+        p.color_g = 100;
+        p.color_b = 255;
+        return p;
+    }
+    
+    fn color(self, r: int, g: int, b: int) -> Panel {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+    
+    fn wrap(self, _content: String) -> String {
+        let buf: char[8192];
+        raw {
+            int p = 0;
+            char* c = _content.vec.data;
+            
+            // Top border
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm╭", self->color_r, self->color_g, self->color_b);
+            int tlen = self->title ? strlen(self->title) : 0;
+            for (int i = 0; i < self->width - 2; i++) {
+                if (i == 2 && tlen > 0) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[1m %s \033[0m\033[38;2;%d;%d;%dm", self->title, self->color_r, self->color_g, self->color_b);
+                    i += tlen + 1; // +2 for spaces, loop adds 1
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p, "─");
+                }
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "╮\033[0m\n");
+            
+            // Content Lines
+            char line[2048];
+            int lp = 0;
+            for (int i = 0; ; i++) {
+                if (c[i] == '\n' || c[i] == '\0') {
+                    line[lp] = '\0';
+                    
+                    // Calculate visual length
+                    int vlen = 0;
+                    int in_ansi = 0;
+                    for(int j = 0; line[j] != '\0'; j++) {
+                        if (line[j] == '\033') { in_ansi = 1; }
+                        else if (in_ansi) {
+                            if ((line[j] >= 'a' && line[j] <= 'z') || (line[j] >= 'A' && line[j] <= 'Z')) {
+                                in_ansi = 0;
+                            }
+                        } else {
+                            if ((line[j] & 0xC0) != 0x80) vlen++;
+                        }
+                    }
+                    
+                    int pad = self->width - 2 - vlen;
+                    if (pad < 0) pad = 0;
+                    
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm│\033[0m %s", self->color_r, self->color_g, self->color_b, line);
+                    
+                    for (int j = 0; j < pad - 1; j++) {
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    }
+                    
+                    if (pad > 0) {
+                        p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm│\033[0m", self->color_r, self->color_g, self->color_b);
+                    }
+                    
+                    if (c[i] == '\0') break;
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                    lp = 0;
+                } else {
+                    if (lp < 2047) {
+                        line[lp++] = c[i];
+                    }
+                }
+            }
+            
+            // Bottom border
+            p += snprintf(buf + p, sizeof(buf) - p, "\n\033[38;2;%d;%d;%dm╰", self->color_r, self->color_g, self->color_b);
+            for (int i = 0; i < self->width - 2; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "╯\033[0m");
+        }
+        return String::new((char*)buf);
+    }
+}

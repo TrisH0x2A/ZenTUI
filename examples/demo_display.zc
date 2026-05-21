@@ -1,0 +1,124 @@
+import "../zentui.zc"
+import "std/time.zc"
+include <stdio.h>
+include <stdlib.h>
+include <math.h>
+
+struct Model {
+    quitting: bool,
+    tick: int,
+    gauge_val: float,
+    slider_val: float,
+    slider: Slider,
+    spin_dots: Spinner,
+    spin_line: Spinner,
+    b_data: float*,
+    b_chart: BarChart,
+    l_data: float*,
+    l_chart: LineChart,
+    header: Header,
+    footer: Footer,
+}
+
+fn update(model: Model*, msg: Msg) {
+    if msg.type_ == MSG_QUIT || msg.key == 'q' || msg.key == 27 {
+        model.quitting = true;
+        return;
+    }
+    if msg.type_ == MSG_TICK {
+        model.tick = model.tick + 1;
+        model.spin_dots.tick();
+        model.spin_line.tick();
+        
+        raw {
+            model->gauge_val = 0.5f + 0.4f * sinf((float)model->tick * 0.05f);
+            
+            // Animate charts
+            float* bd = model->b_data;
+            float* ld = model->l_data;
+            float t = (float)model->tick * 0.1f;
+            for (int i=0; i<16; i++) {
+                bd[i] = 0.5f + 0.4f * sinf(t + (float)i * 0.4f);
+                ld[i] = 0.5f + 0.4f * cosf(t * 0.5f + (float)i * 0.3f);
+            }
+        }
+        return;
+    }
+    
+    if msg.type_ == MSG_KEY {
+        if msg.key == '+' {
+            model.slider_val = model.slider_val + 0.05;
+            if model.slider_val > 1.0 { model.slider_val = 1.0; }
+        } else if msg.key == '-' {
+            model.slider_val = model.slider_val - 0.05;
+            if model.slider_val < 0.0 { model.slider_val = 0.0; }
+        }
+    }
+}
+
+fn view(model: Model*) -> String {
+    let r1 = Layout::join_vertical(Separator::new(40).with_label("Gauge (Animated)").view(), Gauge::new(40).view(model.gauge_val));
+    let r2 = Layout::join_vertical(r1, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Slider (+/- to adjust)").view()));
+    let r3 = Layout::join_vertical(r2, model.slider.view(model.slider_val));
+
+    let r4 = Layout::join_vertical(r3, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Spinners").view()));
+    let spin_row = Layout::join_horizontal(model.spin_dots.view(), Layout::join_horizontal(Style::new().render("   "), model.spin_line.view()));
+    let r5 = Layout::join_vertical(r4, spin_row);
+
+    let r6 = Layout::join_vertical(r5, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Badges").view()));
+    let badges = Layout::join_horizontal(Badge::new("Active", 1).view(), Layout::pad_left(Badge::new("Warning", 2).view(), 1));
+    let r7 = Layout::join_vertical(r6, badges);
+
+    let charts = Layout::join_horizontal(
+        Layout::join_vertical(Separator::new(30).with_label("Bar Chart").view(), model.b_chart.view()),
+        Layout::pad_left(Layout::join_vertical(Separator::new(30).with_label("Line Chart").view(), model.l_chart.view()), 4)
+    );
+
+    let body = Layout::join_vertical(r7, Layout::join_vertical(Style::new().render("\n"), charts));
+    return Layout::join_vertical(Layout::join_vertical(model.header.view(), body), model.footer.view());
+}
+
+fn main() -> int {
+    let model: Model;
+    model.quitting = false;
+    model.tick = 0;
+    model.gauge_val = 0.0;
+    model.slider_val = 0.5;
+
+    let bd: float* = NULL;
+    let ld: float* = NULL;
+    raw {
+        static float b[16];
+        static float l[16];
+        bd = (float*)b;
+        ld = (float*)l;
+    }
+    model.b_data = bd;
+    model.l_data = ld;
+
+    model.slider = Slider::new(40).color(100, 200, 100);
+    model.spin_dots = Spinner::new_dots().color(100, 150, 255);
+    model.spin_line = Spinner::new_line().color(255, 100, 100);
+    model.b_chart = BarChart::new(model.b_data, 16, 6).color(80, 160, 255);
+    model.l_chart = LineChart::new(model.l_data, 16, 6).color(255, 160, 80);
+
+    model.header = Header::new("ZenTUI - Display Demo", "Data visualization components", 80);
+    model.footer = Footer::new("+/-: Adjust Slider | q: Quit", 80);
+
+    let p = Program::new();
+    p.init();
+
+    loop {
+        let msg = p.poll_msg();
+        if msg.type_ == MSG_NONE {
+            Time::sleep_ms(80);
+            msg = Msg::new_tick();
+        }
+        update(&model, msg);
+        p.render(view(&model));
+        if model.quitting { break; }
+    }
+
+    p.shutdown();
+    return 0;
+}

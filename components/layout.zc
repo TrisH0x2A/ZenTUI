@@ -1,0 +1,101 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Layout {}
+
+impl Layout {
+    fn join_vertical(_a: String, _b: String) -> String {
+        let buf: char[131072];
+        raw {
+            if (_a.vec.len > 1 && _b.vec.len > 1) {
+                snprintf(buf, sizeof(buf), "%s\n%s", _a.vec.data, _b.vec.data);
+            } else if (_a.vec.len > 1) {
+                snprintf(buf, sizeof(buf), "%s", _a.vec.data);
+            } else {
+                snprintf(buf, sizeof(buf), "%s", _b.vec.data);
+            }
+        }
+        return String::new((char*)buf);
+    }
+    
+    fn join_horizontal(_a: String, _b: String) -> String {
+        let buf: char[131072];
+        raw {
+            int p = 0;
+            char* sa = _a.vec.data;
+            char* sb = _b.vec.data;
+            
+            // Find max visual width of a
+            int max_a = 0;
+            int cur_a = 0;
+            int in_ansi = 0;
+            for (int i = 0; sa[i] != '\0'; i++) {
+                if (sa[i] == '\033') in_ansi = 1;
+                else if (in_ansi) {
+                    if ((sa[i] >= 'a' && sa[i] <= 'z') || (sa[i] >= 'A' && sa[i] <= 'Z')) in_ansi = 0;
+                } else if (sa[i] == '\n') {
+                    if (cur_a > max_a) max_a = cur_a;
+                    cur_a = 0;
+                } else {
+                    if ((sa[i] & 0xC0) != 0x80) cur_a++;
+                }
+            }
+            if (cur_a > max_a) max_a = cur_a;
+            
+            // Zip lines together
+            int pa = 0, pb = 0;
+            while (sa[pa] != '\0' || sb[pb] != '\0') {
+                int ae = pa;
+                while (sa[ae] != '\0' && sa[ae] != '\n') ae++;
+                int be = pb;
+                while (sb[be] != '\0' && sb[be] != '\n') be++;
+                
+                int a_vlen = 0;
+                in_ansi = 0;
+                for (int i = pa; i < ae; i++) {
+                    buf[p++] = sa[i];
+                    if (sa[i] == '\033') in_ansi = 1;
+                    else if (in_ansi) {
+                        if ((sa[i] >= 'a' && sa[i] <= 'z') || (sa[i] >= 'A' && sa[i] <= 'Z')) in_ansi = 0;
+                    } else {
+                        if ((sa[i] & 0xC0) != 0x80) a_vlen++;
+                    }
+                }
+                
+                int pad = max_a - a_vlen;
+                if (pad < 0) pad = 0;
+                for (int i = 0; i < pad; i++) buf[p++] = ' ';
+                
+                for (int i = pb; i < be; i++) buf[p++] = sb[i];
+                
+                buf[p++] = '\n';
+                
+                pa = (sa[ae] == '\0') ? ae : ae + 1;
+                pb = (sb[be] == '\0') ? be : be + 1;
+            }
+            if (p > 0 && buf[p-1] == '\n') p--; // remove last trailing newline to avoid double spacing
+            buf[p] = '\0';
+        }
+        return String::new((char*)buf);
+    }
+    
+    fn pad_left(_s: String, _spaces: int) -> String {
+        let buf: char[131072];
+        raw {
+            int p = 0;
+            char* c = _s.vec.data;
+            for (int i = 0; c[i] != '\0'; ) {
+                for (int j = 0; j < _spaces; j++) p += snprintf(buf + p, sizeof(buf) - p, " ");
+                while (c[i] != '\0' && c[i] != '\n') {
+                    buf[p++] = c[i++];
+                }
+                if (c[i] == '\n') {
+                    buf[p++] = c[i++];
+                }
+            }
+            buf[p] = '\0';
+        }
+        return String::new((char*)buf);
+    }
+}

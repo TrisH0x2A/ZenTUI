@@ -1,0 +1,40 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Tooltip {
+    text: char*,
+    position: int, // 0 = top, 1 = bottom, 2 = left, 3 = right
+}
+
+impl Tooltip {
+    fn new(text: char*) -> Tooltip {
+        let t: Tooltip;
+        t.text = text;
+        t.position = 0;
+        return t;
+    }
+
+    fn with_position(self, pos: int) -> Tooltip {
+        self.position = pos;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            int p = 0;
+            if (self->position == 0) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;250;250;220m\033[38;2;40;40;40m %s \033[0m\n", self->text);
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;250;250;220m  ▼  \033[0m");
+            } else if (self->position == 1) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;250;250;220m  ▲  \033[0m\n");
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;250;250;220m\033[38;2;40;40;40m %s \033[0m", self->text);
+            } else if (self->position == 2) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;250;250;220m\033[38;2;40;40;40m %s \033[0m\033[38;2;250;250;220m▶\033[0m", self->text);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;250;250;220m◀\033[0m\033[48;2;250;250;220m\033[38;2;40;40;40m %s \033[0m", self->text);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

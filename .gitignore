@@ -1,0 +1,11 @@
+# Build artifacts
+build/
+*.out
+*.o
+*.a
+*.so
+
+# Temp files
+*~
+.DS_Store
+*.swp

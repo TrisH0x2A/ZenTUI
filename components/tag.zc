@@ -1,0 +1,83 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Tag {
+    text: char*,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Tag {
+    fn new(text: char*, r: int, g: int, b: int) -> Tag {
+        let t: Tag;
+        t.text = text;
+        t.color_r = r;
+        t.color_g = g;
+        t.color_b = b;
+        return t;
+    }
+
+    fn view(self) -> String {
+        let buf: char[256];
+        raw {
+            snprintf(buf, sizeof(buf),
+                "\033[38;2;%d;%d;%dm[\033[1m#%s\033[0m\033[38;2;%d;%d;%dm]\033[0m",
+                self->color_r, self->color_g, self->color_b,
+                self->text,
+                self->color_r, self->color_g, self->color_b);
+        }
+        return String::new((char*)buf);
+    }
+}
+
+// TagRow - render a list of tags inline
+struct TagRow {
+    tags: void*, // char**
+    count: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl TagRow {
+    fn new(tags: void*, count: int) -> TagRow {
+        let t: TagRow;
+        t.tags = tags;
+        t.count = count;
+        t.color_r = 100;
+        t.color_g = 180;
+        t.color_b = 255;
+        return t;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> TagRow {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[2048];
+        raw {
+            int p = 0;
+            char** tags = (char**)self->tags;
+            // Cycle through 3 hue variants for variety
+            int colors[3][3] = {
+                {100, 180, 255},
+                {180, 100, 255},
+                {100, 220, 160}
+            };
+            for (int i = 0; i < self->count; i++) {
+                int ci = i % 3;
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm[\033[1m#%s\033[0m\033[38;2;%d;%d;%dm]\033[0m ",
+                    colors[ci][0], colors[ci][1], colors[ci][2],
+                    tags[i],
+                    colors[ci][0], colors[ci][1], colors[ci][2]);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

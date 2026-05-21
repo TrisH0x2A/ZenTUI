@@ -1,0 +1,96 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Menu {
+    items: void*, // char**
+    icons: void*, // char** (can be NULL)
+    count: int,
+    selected: int,
+    focused: bool,
+    width: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Menu {
+    fn new(items: void*, count: int, width: int) -> Menu {
+        let m: Menu;
+        m.items = items;
+        m.icons = NULL;
+        m.count = count;
+        m.selected = 0;
+        m.focused = true;
+        m.width = width;
+        m.color_r = 100;
+        m.color_g = 160;
+        m.color_b = 255;
+        return m;
+    }
+
+    fn with_icons(self, icons: void*) -> Menu {
+        self.icons = icons;
+        return self;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Menu {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn select_next(self) {
+        self.selected = (self.selected + 1) % self.count;
+    }
+
+    fn select_prev(self) {
+        self.selected = (self.selected - 1 + self.count) % self.count;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            char** items = (char**)self->items;
+            char** icons = (char**)self->icons;
+            int w = self->width;
+            int r = self->color_r, g = self->color_g, b = self->color_b;
+
+            for (int i = 0; i < self->count; i++) {
+                char* icon_str = icons ? icons[i] : "•";
+
+                if (i == self->selected && self->focused) {
+                    // Active item: highlighted background
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[48;2;%d;%d;%dm\033[38;2;255;255;255m\033[1m",
+                        r/5, g/5, b/5);
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        " ▶ %s %s", icon_str, items[i]);
+                    // Pad to width
+                    int used = 4 + (int)strlen(icon_str) + 1 + (int)strlen(items[i]);
+                    for (int j = used; j < w; j++)
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[0m\n");
+                } else if (i == self->selected) {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;%d;%d;%dm > %s %s\033[0m",
+                        r, g, b, icon_str, items[i]);
+                    int used = 4 + (int)strlen(icon_str) + 1 + (int)strlen(items[i]);
+                    for (int j = used; j < w; j++)
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;120;120;140m   %s %s\033[0m",
+                        icon_str, items[i]);
+                    int used = 3 + (int)strlen(icon_str) + 1 + (int)strlen(items[i]);
+                    for (int j = used; j < w; j++)
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

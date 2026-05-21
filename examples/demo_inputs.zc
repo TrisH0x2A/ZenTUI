@@ -1,0 +1,165 @@
+import "../zentui.zc"
+import "std/time.zc"
+include <stdio.h>
+include <stdlib.h>
+
+struct Model {
+    quitting: bool,
+    focus_idx: int,
+    max_focus: int,
+
+    btn_state: int,
+    chk1: Checkbox,
+    chk2: Checkbox,
+    tgl1: ToggleSwitch,
+    tgl2: ToggleSwitch,
+    text_inp: TextInput,
+    pwd_inp: PasswordInput,
+    sel: Select,
+    color_p: ColorPicker,
+    cal: Calendar,
+
+    header: Header,
+    footer: Footer,
+}
+
+fn update(model: Model*, msg: Msg) {
+    if msg.type_ == MSG_QUIT || msg.key == 'q' || msg.key == 27 {
+        model.quitting = true;
+        return;
+    }
+    if msg.type_ != MSG_KEY { return; }
+
+    let k = msg.key;
+
+    if k == 9 { // Tab
+        model.focus_idx = (model.focus_idx + 1) % (model.max_focus + 1);
+        return;
+    }
+
+    // Direct routing for complex components when focused
+    if model.focus_idx == 6 { // Select
+        model.sel.handle_key(k);
+        return; // handle_key handles everything for Select
+    } else if model.focus_idx == 7 { // ColorPicker
+        model.color_p.handle_key(k);
+        return;
+    } else if model.focus_idx == 8 { // Calendar
+        model.cal.handle_key(k);
+        return;
+    }
+
+    // Simple components
+    if model.focus_idx == 0 { // Button
+        if k == ' ' || k == 13 || k == 10 { model.btn_state = (model.btn_state + 1) % 3; }
+    } else if model.focus_idx == 1 { // Checkbox 1
+        if k == ' ' || k == 13 || k == 10 { model.chk1.toggle(); }
+    } else if model.focus_idx == 2 { // Checkbox 2
+        if k == ' ' || k == 13 || k == 10 { model.chk2.toggle(); }
+    } else if model.focus_idx == 3 { // Toggle 1
+        if k == ' ' || k == 13 || k == 10 { model.tgl1.toggle(); }
+    } else if model.focus_idx == 4 { // TextInput
+        model.text_inp.handle_key(k);
+    } else if model.focus_idx == 5 { // PasswordInput
+        model.pwd_inp.handle_key(k);
+    }
+}
+
+fn view(model: Model*) -> String {
+    let f = model.focus_idx;
+
+    raw {
+        model->chk1.focused = (f == 1);
+        model->chk2.focused = (f == 2);
+        model->tgl1.focused = (f == 3);
+        model->text_inp.focused = (f == 4);
+        model->pwd_inp.focused = (f == 5);
+        model->sel.focused = (f == 6);
+        model->color_p.focused = (f == 7);
+        model->cal.focused = (f == 8);
+    }
+
+    let btn_label: char*;
+    raw {
+        char* lbls[] = {" ○  Submit ", " ◉  Hover  ", " ✓ Success "};
+        btn_label = lbls[model->btn_state];
+    }
+    let btn = Button::new(btn_label).focus(f == 0).view();
+    let r1 = Layout::join_vertical(Separator::new(40).with_label("Buttons").view(), btn);
+
+    let c_row = Layout::join_horizontal(model.chk1.view(), model.chk2.view());
+    let t_row = model.tgl1.view();
+    let r2 = Layout::join_vertical(r1, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Toggles").view()));
+    let r3 = Layout::join_vertical(r2, Layout::join_vertical(c_row, t_row));
+
+    let ti = model.text_inp.view();
+    let pi = model.pwd_inp.view();
+    let r4 = Layout::join_vertical(r3, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Text Fields").view()));
+    let r5 = Layout::join_vertical(r4, Layout::join_vertical(ti, pi));
+
+    let sel_v = model.sel.view();
+    let r6 = Layout::join_vertical(r5, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Dropdown").view()));
+    let r7 = Layout::join_vertical(r6, sel_v);
+
+    let cp_v = model.color_p.view();
+    let cal_v = model.cal.view();
+    let right_col = Layout::join_vertical(Separator::new(40).with_label("Color Picker").view(), cp_v);
+    let right_col2 = Layout::join_vertical(right_col, Layout::join_vertical(Style::new().render(" "), Separator::new(40).with_label("Calendar").view()));
+    let right_col3 = Layout::join_vertical(right_col2, cal_v);
+
+    let body = Layout::join_horizontal(r7, Layout::pad_left(right_col3, 4));
+    let head = model.header.view();
+    let foot = model.footer.view();
+
+    return Layout::join_vertical(Layout::join_vertical(head, body), foot);
+}
+
+fn main() -> int {
+    let model: Model;
+    model.quitting = false;
+    model.focus_idx = 0;
+    model.max_focus = 8;
+    model.btn_state = 0;
+
+    let text_buf: char* = NULL;
+    let pwd_buf: char* = NULL;
+    let sel_opts: void* = NULL;
+    raw {
+        static char t_buf[128] = "Default text";
+        text_buf = (char*)t_buf;
+        static char p_buf[128] = "secret";
+        pwd_buf = (char*)p_buf;
+        static char* s_opts[] = {"Option 1", "Option 2", "Option 3", "Option 4"};
+        sel_opts = (void*)s_opts;
+    }
+
+    model.chk1 = Checkbox::new("Option A", true);
+    model.chk2 = Checkbox::new("Option B", false);
+    model.tgl1 = ToggleSwitch::new("Enable feature", false);
+    model.text_inp = TextInput::new(text_buf, 128, "Name:", 20);
+    model.pwd_inp = PasswordInput::new(pwd_buf, 128, "Pass:", 20);
+    model.sel = Select::new("Choose:", sel_opts, 4, 20);
+    model.color_p = ColorPicker::new(255, 100, 100);
+    model.cal = Calendar::new(5, 2026); // May 2026
+
+    model.header = Header::new("ZenTUI - Inputs Demo", "Interactive components", 80);
+    model.footer = Footer::new("Tab: Focus | Space/Enter: Toggle/Select | q: Quit", 80);
+
+    let p = Program::new();
+    p.init();
+    p.render(view(&model));
+
+    loop {
+        let msg = p.poll_msg();
+        if msg.type_ == MSG_NONE {
+            Time::sleep_ms(50);
+            msg = Msg::new_tick();
+        }
+        update(&model, msg);
+        p.render(view(&model));
+        if model.quitting { break; }
+    }
+
+    p.shutdown();
+    return 0;
+}

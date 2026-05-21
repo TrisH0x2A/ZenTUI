@@ -1,0 +1,118 @@
+import "../zentui.zc"
+import "std/time.zc"
+include <stdio.h>
+include <stdlib.h>
+
+struct Model {
+    quitting: bool,
+    modal_open: bool,
+    focus_idx: int, // 0 = main btn, 1 = modal btn 1, 2 = modal btn 2
+
+    header: Header,
+    footer: Footer,
+}
+
+fn update(model: Model*, msg: Msg) {
+    if msg.type_ == MSG_QUIT || msg.key == 'q' || msg.key == 27 {
+        if model.modal_open {
+            model.modal_open = false; // Escape closes modal first
+            model.focus_idx = 0;
+        } else {
+            model.quitting = true;
+        }
+        return;
+    }
+    if msg.type_ != MSG_KEY { return; }
+
+    let k = msg.key;
+
+    if k == 9 { // Tab
+        if model.modal_open {
+            model.focus_idx = (model.focus_idx == 1) ? 2 : 1;
+        }
+        return;
+    }
+
+    if k == 1003 || k == 1004 { // Left/Right for modal buttons
+        if model.modal_open {
+            model.focus_idx = (model.focus_idx == 1) ? 2 : 1;
+        }
+    }
+
+    if k == ' ' || k == 13 || k == 10 {
+        if !model.modal_open && model.focus_idx == 0 {
+            model.modal_open = true;
+            model.focus_idx = 1;
+        } else if model.modal_open {
+            // Either button closes it for now
+            model.modal_open = false;
+            model.focus_idx = 0;
+        }
+    }
+}
+
+fn view(model: Model*) -> String {
+    // Background UI
+    let r1 = Layout::join_vertical(Separator::new(74).with_label("Alerts").view(), Alert::new(1, "Success", "Your profile has been updated.", 74).view());
+    let r2 = Layout::join_vertical(r1, Layout::join_vertical(Style::new().render(" "), Alert::new(2, "Warning", "Your password will expire in 3 days.", 74).view()));
+    
+    let t_names: void* = NULL;
+    raw { static char* tag_list[] = {"linux", "terminal", "c", "zentui", "awesome"}; t_names = (void*)tag_list; }
+    let tags = TagRow::new(t_names, 5).view();
+    let r3 = Layout::join_vertical(r2, Layout::join_vertical(Style::new().render(" "), Separator::new(74).with_label("Tags").view()));
+    let r4 = Layout::join_vertical(r3, tags);
+
+    let k_row = Layout::join_horizontal(Keybind::new("Ctrl", "C", "Copy").view(), Layout::pad_left(Keybind::new("Shift", "Tab", "Prev Focus").view(), 4));
+    let r5 = Layout::join_vertical(r4, Layout::join_vertical(Style::new().render(" "), Separator::new(74).with_label("Keybinds").view()));
+    let r6 = Layout::join_vertical(r5, k_row);
+
+    let tooltips = Layout::join_horizontal(Tooltip::new("Left tooltip").with_position(2).view(), Layout::pad_left(Tooltip::new("Top tooltip").with_position(0).view(), 4));
+    let r7 = Layout::join_vertical(r6, Layout::join_vertical(Style::new().render(" "), Separator::new(74).with_label("Tooltips").view()));
+    let r8 = Layout::join_vertical(r7, tooltips);
+
+    let btn = Button::new(" Open Modal Dialog ").focus(!model.modal_open).view();
+    let r9 = Layout::join_vertical(r8, Layout::join_vertical(Style::new().render(" "), Separator::new(74).with_label("Modals").view()));
+    let bg = Layout::join_vertical(r9, btn);
+
+    let screen = Layout::join_vertical(Layout::join_vertical(model.header.view(), bg), model.footer.view());
+
+    if model.modal_open {
+        let m = Modal::new("Confirm Action", "Are you sure you want to delete this repository?\nThis action cannot be undone.", 54, 10).with_buttons("Delete", "Cancel").focus_btn(model.focus_idx).view();
+        
+        // Clean overlay: hide background, pad modal
+        let pad_top = Style::new().render("\n\n\n\n\n");
+        let padded_modal = Layout::pad_left(m, 12);
+        
+        return Layout::join_vertical(pad_top, padded_modal);
+    }
+
+    return screen;
+}
+
+fn main() -> int {
+    let model: Model;
+    model.quitting = false;
+    model.modal_open = false;
+    model.focus_idx = 0;
+
+    model.header = Header::new("ZenTUI - Info Demo", "Feedback and overlays", 80);
+    model.footer = Footer::new("Space/Enter: Interact | q: Quit", 80);
+
+    let p = Program::new();
+    p.init();
+    p.render(view(&model));
+
+    loop {
+        let msg = p.poll_msg();
+        if msg.type_ == MSG_NONE {
+            Time::sleep_ms(50);
+            msg = Msg::new_tick();
+        }
+        update(&model, msg);
+        p.render(view(&model));
+        if model.quitting { break; }
+    }
+
+    p.shutdown();
+    return 0;
+}

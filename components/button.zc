@@ -1,0 +1,33 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Button {
+    label: char*,
+    focused: bool,
+}
+
+impl Button {
+    fn new(label: char*) -> Button {
+        let b: Button;
+        b.label = label;
+        b.focused = false;
+        return b;
+    }
+    
+    fn focus(self, f: bool) -> Button {
+        self.focused = f;
+        return self;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            if (self->focused) {
+                snprintf(buf, sizeof(buf), "\033[48;2;200;200;200m\033[38;2;0;0;0m\033[1m %s \033[0m", self->label);
+            } else {
+                snprintf(buf, sizeof(buf), "\033[48;2;50;50;50m\033[38;2;200;200;200m %s \033[0m", self->label);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

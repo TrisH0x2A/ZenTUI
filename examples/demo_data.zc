@@ -1,0 +1,121 @@
+import "../zentui.zc"
+import "std/time.zc"
+include <stdio.h>
+include <stdlib.h>
+
+struct Model {
+    quitting: bool,
+    focus_idx: int,
+    max_focus: int,
+
+    list: List,
+    table: Table,
+    scroll: ScrollArea,
+
+    header: Header,
+    footer: Footer,
+}
+
+fn update(model: Model*, msg: Msg) {
+    if msg.type_ == MSG_QUIT || msg.key == 'q' || msg.key == 27 {
+        model.quitting = true;
+        return;
+    }
+    if msg.type_ != MSG_KEY { return; }
+
+    let k = msg.key;
+
+    if k == 9 { // Tab
+        model.focus_idx = (model.focus_idx + 1) % (model.max_focus + 1);
+        return;
+    }
+
+    if model.focus_idx == 0 {
+        if k == 1001 { model.list.move_up(); }
+        if k == 1002 { model.list.move_down(); }
+    } else if model.focus_idx == 1 {
+        if k == 1001 { model.table.move_up(); }
+        if k == 1002 { model.table.move_down(); }
+    } else if model.focus_idx == 2 {
+        if k == 1001 { model.scroll.scroll_up(); }
+        if k == 1002 { model.scroll.scroll_down(); }
+    }
+}
+
+fn view(model: Model*) -> String {
+    let _f = model.focus_idx;
+
+    raw {
+        model->list.focused = (_f == 0);
+        model->table.focused = (_f == 1);
+        model->scroll.focused = (_f == 2);
+    }
+
+    let l_col = Layout::join_vertical(Separator::new(30).with_label("List").view(), model.list.view());
+    let scroll_content = "Scroll Area Content\n-------------------\nLine 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12";
+    let r_col = Layout::join_vertical(Separator::new(40).with_label("Scroll Area").view(), model.scroll.view(String::new(scroll_content)));
+
+    let top_row = Layout::join_horizontal(l_col, Layout::pad_left(r_col, 4));
+
+    let t_row = Layout::join_vertical(Layout::join_vertical(Style::new().render("\n"), Separator::new(74).with_label("Table").view()), model.table.view());
+
+    let body = Layout::join_vertical(top_row, t_row);
+
+    return Layout::join_vertical(Layout::join_vertical(model.header.view(), body), model.footer.view());
+}
+
+fn main() -> int {
+    let model: Model;
+    model.quitting = false;
+    model.focus_idx = 0;
+    model.max_focus = 2;
+
+    let l_items: void* = NULL;
+    let t_data: void* = NULL;
+    let t_cols: void* = NULL;
+    let t_widths: void* = NULL;
+
+    raw {
+        static char* li[] = {"Item Alpha", "Item Beta", "Item Gamma", "Item Delta", "Item Epsilon"};
+        l_items = (void*)li;
+
+        static char* th[] = {"ID", "Name", "Status", "Priority"};
+        t_cols = (void*)th;
+        static int tw[] = {6, 20, 10, 10};
+        t_widths = (void*)tw;
+
+        static char* td[] = {
+            "101", "Database Sync", "Active", "High",
+            "102", "Cache Warmup", "Pending", "Low",
+            "103", "UI Rendering", "Failed", "High",
+            "104", "Network Fetch", "Done", "Medium"
+        };
+        t_data = (void*)td;
+    }
+
+    model.list = List::new(l_items, 5);
+    model.table = Table::new(t_cols, 4, t_widths, t_data, 4);
+    
+    model.scroll = ScrollArea::new(6);
+
+    model.header = Header::new("ZenTUI - Data Demo", "Tables, Lists, and scrolling", 80);
+    model.footer = Footer::new("Tab: Focus | Up/Down: Navigate/Scroll | q: Quit", 80);
+
+    let p = Program::new();
+    p.init();
+    p.render(view(&model));
+
+    loop {
+        let msg = p.poll_msg();
+        if msg.type_ == MSG_NONE {
+            Time::sleep_ms(50);
+            msg = Msg::new_tick();
+        }
+        update(&model, msg);
+        p.render(view(&model));
+        if model.quitting { break; }
+    }
+
+    p.shutdown();
+    return 0;
+}

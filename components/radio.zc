@@ -1,0 +1,57 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct RadioGroup {
+    options: void*, // char**
+    count: int,
+    selected: int,
+    focused: bool,
+}
+
+impl RadioGroup {
+    fn new(options: void*, count: int) -> RadioGroup {
+        let r: RadioGroup;
+        r.options = options;
+        r.count = count;
+        r.selected = 0;
+        r.focused = false;
+        return r;
+    }
+    
+    fn focus(self, f: bool) -> RadioGroup {
+        self.focused = f;
+        return self;
+    }
+    
+    fn select_next(self) {
+        self.selected = (self.selected + 1) % self.count;
+    }
+    
+    fn select_prev(self) {
+        self.selected = (self.selected - 1 + self.count) % self.count;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            char** opts = (char**)self->options;
+            
+            for (int i = 0; i < self->count; i++) {
+                if (self->focused && i == self->selected) {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;0;255;255m\033[1m > (*) %s\033[0m\n", opts[i]);
+                } else if (i == self->selected) {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;150;200;255m > (*) %s\033[0m\n", opts[i]);
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;100;100;100m   ( ) %s\033[0m\n", opts[i]);
+                }
+            }
+            // Remove trailing newline
+            if (p > 0 && buf[p-1] == '\n') { buf[p-1] = '\0'; }
+        }
+        return String::new((char*)buf);
+    }
+}

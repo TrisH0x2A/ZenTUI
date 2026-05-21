@@ -1,0 +1,118 @@
+import "../zentui.zc"
+import "std/time.zc"
+include <stdio.h>
+include <stdlib.h>
+include <math.h>
+
+struct Model {
+    quitting: bool,
+    tick: int,
+    vis: Visualizer,
+    vu: VuMeter,
+    eq: Equalizer,
+    wave: Waveform,
+    vis_h: int*,
+    eq_b: float*,
+    wave_d: float*,
+    header: Header,
+    footer: Footer,
+}
+
+fn update(model: Model*, msg: Msg) {
+    if msg.type_ == MSG_QUIT || msg.key == 'q' || msg.key == 27 {
+        model.quitting = true;
+        return;
+    }
+    if msg.type_ == MSG_TICK {
+        model.tick = model.tick + 1;
+        raw {
+            int t = model->tick;
+            
+            // Vis
+            int* vh = model->vis_h;
+            for (int i=0; i<32; i++) {
+                vh[i] = (int)((0.5f + 0.4f * sinf(t*0.2f + i*0.4f)) * 8.0f);
+            }
+
+            // EQ
+            float* eqb = model->eq_b;
+            for (int i=0; i<10; i++) {
+                eqb[i] = 0.5f + 0.4f * sinf(t*0.1f + i*0.8f);
+            }
+
+            // VU
+            model->vu.left_val = 0.5f + 0.4f * sinf(t*0.3f);
+            model->vu.right_val = 0.5f + 0.4f * cosf(t*0.35f);
+            model->vu.peak_left -= 0.05f;
+            if (model->vu.left_val > model->vu.peak_left) model->vu.peak_left = model->vu.left_val;
+            model->vu.peak_right -= 0.05f;
+            if (model->vu.right_val > model->vu.peak_right) model->vu.peak_right = model->vu.right_val;
+
+            // Waveform (simulated playhead)
+            model->wave.playhead = fmodf((float)t * 0.01f, 1.0f);
+        }
+    }
+}
+
+fn view(model: Model*) -> String {
+    let r1 = Layout::join_vertical(Separator::new(64).with_label("Spectrum Analyzer").view(), model.vis.view());
+    let r2 = Layout::join_vertical(r1, Layout::join_vertical(Style::new().render(" "), Separator::new(64).with_label("Stereo VU Meter").view()));
+    let r3 = Layout::join_vertical(r2, model.vu.view());
+    
+    let r4 = Layout::join_vertical(r3, Layout::join_vertical(Style::new().render(" "), Separator::new(64).with_label("10-Band EQ").view()));
+    let r5 = Layout::join_vertical(r4, model.eq.view());
+
+    let r6 = Layout::join_vertical(r5, Layout::join_vertical(Style::new().render(" "), Separator::new(64).with_label("Waveform").view()));
+    let body = Layout::join_vertical(r6, model.wave.view());
+
+    return Layout::join_vertical(Layout::join_vertical(model.header.view(), body), model.footer.view());
+}
+
+fn main() -> int {
+    let model: Model;
+    model.quitting = false;
+    model.tick = 0;
+
+    let vh: int* = NULL;
+    let eqb: float* = NULL;
+    let wd: float* = NULL;
+    let eql: void* = NULL;
+
+    raw {
+        static int v[32]; vh = (int*)v;
+        static float e[10]; eqb = (float*)e;
+        static float w[128]; wd = (float*)w;
+        static char* l[] = {"32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"}; eql = (void*)l;
+        
+        for (int i=0; i<128; i++) w[i] = sinf(i*0.2f) * sinf(i*0.05f);
+    }
+
+    model.vis_h = vh;
+    model.eq_b = eqb;
+    model.wave_d = wd;
+
+    model.vis = Visualizer::new(vh, 32, 8);
+    model.vu = VuMeter::new(40);
+    model.eq = Equalizer::new((void*)eqb, 10, 8).with_labels(eql);
+    model.wave = Waveform::new((void*)wd, 128, 64, 6);
+
+    model.header = Header::new("ZenTUI - Audio Demo", "ZTune integration ready", 80);
+    model.footer = Footer::new("q: Quit", 80);
+
+    let p = Program::new();
+    p.init();
+
+    loop {
+        let msg = p.poll_msg();
+        if msg.type_ == MSG_NONE {
+            Time::sleep_ms(80);
+            msg = Msg::new_tick();
+        }
+        update(&model, msg);
+        p.render(view(&model));
+        if model.quitting { break; }
+    }
+
+    p.shutdown();
+    return 0;
+}

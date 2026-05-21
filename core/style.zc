@@ -1,0 +1,98 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Style {
+    fg_r: int,
+    fg_g: int,
+    fg_b: int,
+    
+    bg_r: int,
+    bg_g: int,
+    bg_b: int,
+    
+    bold: bool,
+    dim: bool,
+    italic: bool,
+    underline: bool,
+}
+
+impl Style {
+    fn new() -> Style {
+        let s: Style;
+        s.fg_r = -1;
+        s.bg_r = -1;
+        s.bold = false;
+        s.dim = false;
+        s.italic = false;
+        s.underline = false;
+        return s;
+    }
+
+    fn fg(self, r: int, g: int, b: int) -> Style {
+        self.fg_r = r;
+        self.fg_g = g;
+        self.fg_b = b;
+        return self;
+    }
+
+    fn bg(self, r: int, g: int, b: int) -> Style {
+        self.bg_r = r;
+        self.bg_g = g;
+        self.bg_b = b;
+        return self;
+    }
+
+    fn bold(self) -> Style {
+        self.bold = true;
+        return self;
+    }
+
+    fn dim(self) -> Style {
+        self.dim = true;
+        return self;
+    }
+
+    fn italic(self) -> Style {
+        self.italic = true;
+        return self;
+    }
+
+    fn underline(self) -> Style {
+        self.underline = true;
+        return self;
+    }
+
+    fn render(self, _text: char*) -> String {
+        let buf: char[1024];
+        raw {
+            int p = 0;
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[");
+            int first = 1;
+
+            if (self->bold) { if (!first) { p += snprintf(buf + p, sizeof(buf) - p, ";"); } p += snprintf(buf + p, sizeof(buf) - p, "1"); first = 0; }
+            if (self->dim) { if (!first) { p += snprintf(buf + p, sizeof(buf) - p, ";"); } p += snprintf(buf + p, sizeof(buf) - p, "2"); first = 0; }
+            if (self->italic) { if (!first) { p += snprintf(buf + p, sizeof(buf) - p, ";"); } p += snprintf(buf + p, sizeof(buf) - p, "3"); first = 0; }
+            if (self->underline) { if (!first) { p += snprintf(buf + p, sizeof(buf) - p, ";"); } p += snprintf(buf + p, sizeof(buf) - p, "4"); first = 0; }
+
+            if (self->fg_r != -1) {
+                if (!first) { p += snprintf(buf + p, sizeof(buf) - p, ";"); }
+                p += snprintf(buf + p, sizeof(buf) - p, "38;2;%d;%d;%d", self->fg_r, self->fg_g, self->fg_b);
+                first = 0;
+            }
+
+            if (self->bg_r != -1) {
+                if (!first) { p += snprintf(buf + p, sizeof(buf) - p, ";"); }
+                p += snprintf(buf + p, sizeof(buf) - p, "48;2;%d;%d;%d", self->bg_r, self->bg_g, self->bg_b);
+                first = 0;
+            }
+
+            if (first) {
+                p += snprintf(buf + p, sizeof(buf) - p, "0"); // reset if empty style
+            }
+
+            p += snprintf(buf + p, sizeof(buf) - p, "m%s\033[0m", _text);
+        }
+
+        return String::new((char*)buf);
+    }
+}

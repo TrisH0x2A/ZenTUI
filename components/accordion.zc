@@ -1,0 +1,78 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Accordion {
+    title: char*,
+    content: char*,
+    width: int,
+    open: bool,
+    focused: bool,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Accordion {
+    fn new(title: char*, content: char*, width: int) -> Accordion {
+        let a: Accordion;
+        a.title = title;
+        a.content = content;
+        a.width = width;
+        a.open = false;
+        a.focused = false;
+        a.color_r = 100;
+        a.color_g = 160;
+        a.color_b = 255;
+        return a;
+    }
+
+    fn focus(self, f: bool) -> Accordion {
+        self.focused = f;
+        return self;
+    }
+    
+    fn toggle(self) {
+        self.open = !self.open;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Accordion {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int w = self->width;
+            int r = self->color_r;
+            int g = self->color_g;
+            int b = self->color_b;
+
+            if (self->focused) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;30;40;60m\033[38;2;%d;%d;%dm", r, g, b);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;25;25;35m\033[38;2;160;160;180m");
+            }
+            
+            if (self->open) {
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[1m▼\033[0m %-*s \033[0m\n", w - 4, self->title);
+                
+                // Content box
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[38;2;80;100;140m│\033[0m\033[38;2;180;180;180m %-*s \033[0m\n", w - 3, self->content);
+                
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[38;2;80;100;140m╰");
+                for (int i = 0; i < w - 2; i++) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "─");
+                }
+                p += snprintf(buf + p, sizeof(buf) - p, "╯\033[0m");
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[1m▶\033[0m %-*s \033[0m", w - 4, self->title);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

@@ -1,0 +1,83 @@
+import "std/string.zc"
+import "../core/style.zc"
+
+include <stdio.h>
+include <string.h>
+
+struct List {
+    items: void*, // char**
+    count: int,
+    cursor: int,
+    cursor_char: char*,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    focused: bool,
+}
+
+impl List {
+    fn new(items: void*, count: int) -> List {
+        let l: List;
+        l.items = items;
+        l.count = count;
+        l.cursor = 0;
+        l.cursor_char = "▶";
+        l.color_r = 255;
+        l.color_g = 100;
+        l.color_b = 200;
+        l.focused = false;
+        return l;
+    }
+    
+    fn color(self, r: int, g: int, b: int) -> List {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+    
+    fn cursor_char(self, c: char*) -> List {
+        self.cursor_char = c;
+        return self;
+    }
+    
+    fn focus(self, f: bool) -> List {
+        self.focused = f;
+        return self;
+    }
+    
+    fn move_up(self) {
+        if self.cursor > 0 {
+            self.cursor = self.cursor - 1;
+        }
+    }
+    
+    fn move_down(self) {
+        if self.cursor < self.count - 1 {
+            self.cursor = self.cursor + 1;
+        }
+    }
+    
+    fn view(self) -> String {
+        let buf: char[8192];
+        raw {
+            int p = 0;
+            char** items = (char**)self->items;
+            for (int i = 0; i < self->count; i++) {
+                if (i == self->cursor && self->focused) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;40;80;140m\033[38;2;%d;%d;%dm\033[1m%s %s\033[0m", 
+                        self->color_r, self->color_g, self->color_b, self->cursor_char, items[i]);
+                } else if (i == self->cursor && !self->focused) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;40;50;70m\033[38;2;%d;%d;%dm%s %s\033[0m", 
+                        self->color_r, self->color_g, self->color_b, self->cursor_char, items[i]);
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p, "  \033[38;2;150;150;150m%s\033[0m", items[i]);
+                }
+                if (i < self->count - 1) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

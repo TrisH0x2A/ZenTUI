@@ -1,0 +1,47 @@
+import "std/string.zc"
+
+let MSG_NONE: int = 0;
+let MSG_KEY: int = 1;
+let MSG_WINDOW_RESIZE: int = 2;
+let MSG_QUIT: int = 3;
+let MSG_TICK: int = 4;
+
+struct Msg {
+    type_: int,
+    key: int,
+    key_char: int, // The character, or 0 if special key
+}
+
+impl Msg {
+    fn new_none() -> Msg {
+        let m: Msg;
+        m.type_ = MSG_NONE;
+        return m;
+    }
+
+    fn new_key(key: int, ch: int) -> Msg {
+        let m: Msg;
+        m.type_ = MSG_KEY;
+        m.key = key;
+        m.key_char = ch;
+        return m;
+    }
+
+    fn new_resize() -> Msg {
+        let m: Msg;
+        m.type_ = MSG_WINDOW_RESIZE;
+        return m;
+    }
+    
+    fn new_quit() -> Msg {
+        let m: Msg;
+        m.type_ = MSG_QUIT;
+        return m;
+    }
+
+    fn new_tick() -> Msg {
+        let m: Msg;
+        m.type_ = MSG_TICK;
+        return m;
+    }
+}

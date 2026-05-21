@@ -1,0 +1,53 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Slider {
+    width: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Slider {
+    fn new(width: int) -> Slider {
+        let s: Slider;
+        s.width = width;
+        s.color_r = 100;
+        s.color_g = 200;
+        s.color_b = 255;
+        return s;
+    }
+    
+    fn color(self, r: int, g: int, b: int) -> Slider {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+    
+    fn view(self, _value: float) -> String {
+        let buf: char[1024];
+        raw {
+            int p = 0;
+            float value = _value;
+            int pos = (int)(value * (float)(self->width - 1));
+            if (pos < 0) pos = 0;
+            if (pos >= self->width) pos = self->width - 1;
+            
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;80;80m");
+            for (int i = 0; i < self->width; i++) {
+                if (i == pos) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm\033[1mO\033[0m\033[38;2;80;80;80m", 
+                        self->color_r, self->color_g, self->color_b);
+                } else if (i < pos) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm━\033[38;2;80;80;80m", 
+                        self->color_r, self->color_g, self->color_b);
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p, "━");
+                }
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+        }
+        return String::new((char*)buf);
+    }
+}

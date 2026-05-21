@@ -1,0 +1,87 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Table {
+    headers: void*, // char**
+    cols: int,
+    col_widths: int*,
+    rows: void*,    // char***
+    count: int,
+    cursor: int,
+    focused: bool,
+}
+
+impl Table {
+    fn new(headers: void*, cols: int, col_widths: int*, rows: void*, count: int) -> Table {
+        let t: Table;
+        t.headers = headers;
+        t.cols = cols;
+        t.col_widths = col_widths;
+        t.rows = rows;
+        t.count = count;
+        t.cursor = 0;
+        t.focused = false;
+        return t;
+    }
+    fn focus(self, f: bool) -> Table {
+        self.focused = f;
+        return self;
+    }
+    
+    fn move_up(self) {
+        if self.cursor > 0 { self.cursor = self.cursor - 1; }
+    }
+    
+    fn move_down(self) {
+        if self.cursor < self.count - 1 { self.cursor = self.cursor + 1; }
+    }
+    
+    fn view(self) -> String {
+        let buf: char[32768];
+        raw {
+            int p = 0;
+            char** hdrs = (char**)self->headers;
+            
+            // Draw Headers
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[1m\033[38;2;150;150;255m");
+            for (int c = 0; c < self->cols; c++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "%-*s ", self->col_widths[c], hdrs[c]);
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[0m\n");
+            
+            // Draw Separator
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;80;80m");
+            for (int c = 0; c < self->cols; c++) {
+                for (int w = 0; w < self->col_widths[c]; w++) { p += snprintf(buf + p, sizeof(buf) - p, "─"); }
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[0m\n");
+            
+            // Draw Rows
+            char** rows = (char**)self->rows;
+            for (int i = 0; i < self->count; i++) {
+                if (i == self->cursor && self->focused) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;50;100;180m\033[1m");
+                } else if (i == self->cursor && !self->focused) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;50;50;100m");
+                }
+                
+                for (int c = 0; c < self->cols; c++) {
+                    char* cell = rows[i * self->cols + c];
+                    // C printf %-*s doesn't correctly pad if string has ANSI or is UTF8, but we assume raw ascii text for columns for now
+                    p += snprintf(buf + p, sizeof(buf) - p, "%-*s ", self->col_widths[c], cell);
+                }
+                
+                if (i == self->cursor) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+                }
+                
+                if (i < self->count - 1) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

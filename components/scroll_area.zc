@@ -1,0 +1,63 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct ScrollArea {
+    height: int,
+    offset: int,
+    focused: bool,
+}
+
+impl ScrollArea {
+    fn new(height: int) -> ScrollArea {
+        let s: ScrollArea;
+        s.height = height;
+        s.offset = 0;
+        s.focused = false;
+        return s;
+    }
+    fn focus(self, f: bool) -> ScrollArea {
+        self.focused = f;
+        return self;
+    }
+    
+    fn scroll_up(self) {
+        if self.offset > 0 {
+            self.offset = self.offset - 1;
+        }
+    }
+    
+    fn scroll_down(self) {
+        self.offset = self.offset + 1;
+    }
+    
+    fn view(self, _content: String) -> String {
+        let buf: char[32768];
+        raw {
+            char* c = _content.vec.data;
+            int p = 0;
+            
+            int current_line = 0;
+            int printed_lines = 0;
+            
+            for (int i = 0; c[i] != '\0'; i++) {
+                if (current_line >= self->offset) {
+                    if (printed_lines < self->height) {
+                        buf[p++] = c[i];
+                    }
+                }
+                
+                if (c[i] == '\n') {
+                    if (current_line >= self->offset) {
+                        printed_lines++;
+                    }
+                    current_line++;
+                    if (printed_lines >= self->height) {
+                        break;
+                    }
+                }
+            }
+            buf[p] = '\0';
+        }
+        return String::new((char*)buf);
+    }
+}

@@ -1,0 +1,137 @@
+import "../zentui.zc"
+import "std/time.zc"
+include <stdio.h>
+include <stdlib.h>
+
+struct Model {
+    quitting: bool,
+    focus_idx: int,
+    max_focus: int,
+
+    menu: Menu,
+    tabs: Tabs,
+    crumb: Breadcrumb,
+    tree: TreeView,
+    files: FileBrowser,
+    accordion: Accordion,
+
+    header: Header,
+    footer: Footer,
+}
+
+fn update(model: Model*, msg: Msg) {
+    if msg.type_ == MSG_QUIT || msg.key == 'q' || msg.key == 27 {
+        model.quitting = true;
+        return;
+    }
+    if msg.type_ != MSG_KEY { return; }
+
+    let k = msg.key;
+
+    if k == 9 { // Tab
+        model.focus_idx = (model.focus_idx + 1) % (model.max_focus + 1);
+        return;
+    }
+
+    if model.focus_idx == 0 {
+        if k == 1001 { model.menu.select_prev(); }
+        if k == 1002 { model.menu.select_next(); }
+    } else if model.focus_idx == 1 {
+        if k == ' ' || k == 13 || k == 10 || k == 1004 { model.tabs.active = (model.tabs.active + 1) % 4; }
+        if k == 1003 { model.tabs.active = (model.tabs.active - 1 + 4) % 4; }
+    } else if model.focus_idx == 2 {
+        model.tree.handle_key(k);
+    } else if model.focus_idx == 3 {
+        model.files.handle_key(k);
+    } else if model.focus_idx == 4 {
+        if k == ' ' || k == 13 || k == 10 { model.accordion.toggle(); }
+    }
+}
+
+fn view(model: Model*) -> String {
+    let _f = model.focus_idx;
+
+    raw {
+        model->menu.focused = (_f == 0);
+        model->tree.focused = (_f == 2);
+        model->files.focused = (_f == 3);
+        model->accordion.focused = (_f == 4);
+    }
+
+    let left_col = Layout::join_vertical(
+        Layout::join_vertical(Separator::new(30).with_label("Menu").view(), model.menu.view()),
+        Layout::join_vertical(Layout::join_vertical(Style::new().render("\n"), Separator::new(30).with_label("File Browser").view()), model.files.view())
+    );
+
+    let right_col = Layout::join_vertical(
+        Layout::join_vertical(Separator::new(40).with_label("Breadcrumb & Tabs").view(), Layout::join_vertical(model.crumb.view(), Layout::join_vertical(Style::new().render(" "), model.tabs.view()))),
+        Layout::join_vertical(Layout::join_vertical(Style::new().render("\n"), Separator::new(40).with_label("Tree View").view()), model.tree.view())
+    );
+
+    let main_row = Layout::join_horizontal(left_col, Layout::pad_left(right_col, 4));
+
+    let acc_row = Layout::join_vertical(Layout::join_vertical(Style::new().render("\n"), Separator::new(74).with_label("Accordion").view()), model.accordion.view());
+
+    let body = Layout::join_vertical(main_row, acc_row);
+
+    return Layout::join_vertical(Layout::join_vertical(model.header.view(), body), model.footer.view());
+}
+
+fn main() -> int {
+    let model: Model;
+    model.quitting = false;
+    model.focus_idx = 0;
+    model.max_focus = 4;
+
+    let m_items: void* = NULL;
+    let m_icons: void* = NULL;
+    let t_names: void* = NULL;
+    let c_names: void* = NULL;
+    let f_names: void* = NULL;
+    let f_types: void* = NULL;
+    let tr_names: void* = NULL;
+    let tr_depths: void* = NULL;
+    let tr_exps: void* = NULL;
+
+    raw {
+        static char* m_i[] = {"Dashboard", "Projects", "Team", "Settings"}; m_items = (void*)m_i;
+        static char* m_ic[] = {"🏠", "📁", "👥", "⚙"}; m_icons = (void*)m_ic;
+        static char* t_n[] = {"Home", "Profile", "Messages", "Settings"}; t_names = (void*)t_n;
+        static char* c_n[] = {"Home", "Library", "Albums"}; c_names = (void*)c_n;
+        
+        static char* f_n[] = {"src", "assets", "README.md", "main.c"}; f_names = (void*)f_n;
+        static int f_t[] = {1, 1, 0, 0}; f_types = (void*)f_t;
+
+        static char* tr_n[] = {"Root", "Folder A", "File 1", "File 2", "Folder B", "File 3"}; tr_names = (void*)tr_n;
+        static int tr_d[] = {0, 1, 2, 2, 1, 2}; tr_depths = (void*)tr_d;
+        static bool tr_e[] = {true, true, false, false, false, false}; tr_exps = (void*)tr_e;
+    }
+
+    model.menu = Menu::new(m_items, 4, 26).with_icons(m_icons);
+    model.tabs = Tabs::new(t_names, 4);
+    model.crumb = Breadcrumb::new(c_names, 3);
+    model.files = FileBrowser::new(f_names, f_types, 4, 26);
+    model.tree = TreeView::new(tr_names, tr_depths, tr_exps, 6, 36);
+    model.accordion = Accordion::new("Advanced Settings", "Here you can configure advanced network and proxy settings for your connection.", 74);
+
+    model.header = Header::new("ZenTUI - Navigation Demo", "Structural components", 80);
+    model.footer = Footer::new("Tab: Focus | Up/Down: Navigate | Space/Enter: Toggle | q: Quit", 80);
+
+    let p = Program::new();
+    p.init();
+    p.render(view(&model));
+
+    loop {
+        let msg = p.poll_msg();
+        if msg.type_ == MSG_NONE {
+            Time::sleep_ms(50);
+            msg = Msg::new_tick();
+        }
+        update(&model, msg);
+        p.render(view(&model));
+        if model.quitting { break; }
+    }
+
+    p.shutdown();
+    return 0;
+}

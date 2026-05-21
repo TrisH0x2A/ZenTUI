@@ -1,0 +1,61 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct BarChart {
+    data: float*,
+    count: int,
+    height: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl BarChart {
+    fn new(data: float*, count: int, height: int) -> BarChart {
+        let b: BarChart;
+        b.data = data;
+        b.count = count;
+        b.height = height;
+        b.color_r = 100;
+        b.color_g = 200;
+        b.color_b = 255;
+        return b;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> BarChart {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int h = self->height;
+            float* d = self->data;
+            char* blocks[] = {" ", " ", "▂", "▃", "▄", "▅", "▆", "▇", "█"};
+
+            for (int r = h; r > 0; r--) {
+                for (int c = 0; c < self->count; c++) {
+                    float val = d[c] * (float)h;
+                    if (val >= (float)r) {
+                        p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm█ \033[0m", self->color_r, self->color_g, self->color_b);
+                    } else if (val > (float)(r - 1)) {
+                        int frac = (int)((val - (float)(r - 1)) * 8.0f);
+                        if (frac < 0) frac = 0;
+                        if (frac > 8) frac = 8;
+                        p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm%s \033[0m", self->color_r, self->color_g, self->color_b, blocks[frac]);
+                    } else {
+                        p += snprintf(buf + p, sizeof(buf) - p, "  ");
+                    }
+                }
+                if (r > 1) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

@@ -1,0 +1,34 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Keybind {
+    modifier: char*,
+    key: char*,
+    label: char*,
+}
+
+impl Keybind {
+    fn new(modifier: char*, key: char*, label: char*) -> Keybind {
+        let k: Keybind;
+        k.modifier = modifier;
+        k.key = key;
+        k.label = label;
+        return k;
+    }
+
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            int p = 0;
+            if (self->modifier && self->modifier[0] != '\0') {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;50;50;60m\033[38;2;200;200;200m %s \033[0m + ", self->modifier);
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;50;50;60m\033[38;2;255;255;255m\033[1m %s \033[0m", self->key);
+            
+            if (self->label && self->label[0] != '\0') {
+                p += snprintf(buf + p, sizeof(buf) - p, "  \033[38;2;120;120;140m%s\033[0m", self->label);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

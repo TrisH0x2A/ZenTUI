@@ -1,0 +1,40 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Header {
+    title: char*,
+    status: char*,
+    width: int,
+}
+
+impl Header {
+    fn new(title: char*, status: char*, width: int) -> Header {
+        let h: Header;
+        h.title = title;
+        h.status = status;
+        h.width = width;
+        return h;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            int t_len = self->title ? strlen(self->title) : 0;
+            int s_len = self->status ? strlen(self->status) : 0;
+            
+            int padding = self->width - t_len - s_len - 4;
+            if (padding < 0) padding = 0;
+            
+            int p = 0;
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;40;40;100m\033[38;2;255;255;255m\033[1m  %s  ", self->title ? self->title : "");
+            
+            for (int i = 0; i < padding; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            }
+            
+            p += snprintf(buf + p, sizeof(buf) - p, "  %s  \033[0m", self->status ? self->status : "");
+        }
+        return String::new((char*)buf);
+    }
+}

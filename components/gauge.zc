@@ -1,0 +1,91 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Gauge {
+    width: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    label: char*,
+}
+
+impl Gauge {
+    fn new(width: int) -> Gauge {
+        let g: Gauge;
+        g.width = width;
+        g.color_r = 0;
+        g.color_g = 220;
+        g.color_b = 120;
+        g.label = NULL;
+        return g;
+    }
+    
+    fn color(self, r: int, g: int, b: int) -> Gauge {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+    
+    fn with_label(self, lbl: char*) -> Gauge {
+        self.label = lbl;
+        return self;
+    }
+    
+    fn view(self, _percent: float) -> String {
+        let buf: char[8192];
+        raw {
+            int p = 0;
+            int width = self->width;
+            float percent = _percent;
+            if (percent < 0.0f) percent = 0.0f;
+            if (percent > 1.0f) percent = 1.0f;
+            
+            int filled = (int)(percent * (float)self->width);
+            int pct = (int)(percent * 100.0f);
+            
+            // Optional label line
+            if (self->label) {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;180;180;180m%s\033[0m\n", self->label);
+            }
+            
+            // Draw track with gradient fill
+            // Left bracket
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;80;80m\342\225\220"); // ═
+            
+            // Filled portion: gradient from dim to bright
+            for (int i = 0; i < filled; i++) {
+                float t = (float)i / (float)(self->width > 0 ? self->width : 1);
+                int r = (int)(self->color_r * (0.4f + 0.6f * t));
+                int g = (int)(self->color_g * (0.4f + 0.6f * t));
+                int b = (int)(self->color_b * (0.4f + 0.6f * t));
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[48;2;%d;%d;%dm\033[38;2;%d;%d;%dm\342\226\210",
+                    r/5, g/5, b/5, r, g, b); // █
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+            
+            // Glowing tip (if not full)
+            if (filled < self->width) {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm\033[1m\342\226\215\033[0m",
+                    self->color_r, self->color_g, self->color_b); // ▍ glow
+                
+                // Empty track
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;40;40;40m");
+                for (int i = filled + 1; i < self->width; i++) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\342\224\200"); // ─
+                }
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+            }
+            
+            // Right bracket + percentage
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;80;80m\342\225\220"); // ═
+            p += snprintf(buf + p, sizeof(buf) - p,
+                " \033[38;2;%d;%d;%dm\033[1m%3d%%\033[0m",
+                self->color_r, self->color_g, self->color_b, pct);
+        }
+        return String::new((char*)buf);
+    }
+}

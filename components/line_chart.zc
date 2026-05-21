@@ -1,0 +1,59 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct LineChart {
+    data: float*,
+    count: int,
+    height: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl LineChart {
+    fn new(data: float*, count: int, height: int) -> LineChart {
+        let l: LineChart;
+        l.data = data;
+        l.count = count;
+        l.height = height;
+        l.color_r = 100;
+        l.color_g = 220;
+        l.color_b = 160;
+        return l;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> LineChart {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int h = self->height;
+            float* d = self->data;
+
+            for (int r = h - 1; r >= 0; r--) {
+                for (int c = 0; c < self->count; c++) {
+                    float val = d[c] * (float)h;
+                    float y = (float)r + 0.5f;
+
+                    if (val >= (float)r && val < (float)(r + 1)) {
+                        p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm*\033[0m", self->color_r, self->color_g, self->color_b);
+                    } else if (val > y) {
+                        p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm│\033[0m", self->color_r / 2, self->color_g / 2, self->color_b / 2);
+                    } else {
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    }
+                }
+                if (r > 0) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

@@ -1,0 +1,119 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Equalizer {
+    bands: void*,  // float* values 0.0-1.0
+    count: int,
+    height: int,
+    labels: void*, // char** band labels (can be NULL)
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    bar_width: int,
+}
+
+impl Equalizer {
+    fn new(bands: void*, count: int, height: int) -> Equalizer {
+        let e: Equalizer;
+        e.bands = bands;
+        e.count = count;
+        e.height = height;
+        e.labels = NULL;
+        e.color_r = 100;
+        e.color_g = 200;
+        e.color_b = 255;
+        e.bar_width = 2;
+        return e;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Equalizer {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn with_labels(self, lbls: void*) -> Equalizer {
+        self.labels = lbls;
+        return self;
+    }
+
+    fn with_bar_width(self, w: int) -> Equalizer {
+        self.bar_width = w;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[8192];
+        raw {
+            int p = 0;
+            float* bands = (float*)self->bands;
+            char** lbls = (char**)self->labels;
+            int h = self->height;
+            int bw = self->bar_width;
+
+            // Draw from top to bottom
+            for (int y = h - 1; y >= 0; y--) {
+                for (int x = 0; x < self->count; x++) {
+                    float val = bands[x];
+                    if (val < 0.0f) val = 0.0f;
+                    if (val > 1.0f) val = 1.0f;
+                    int bar_h = (int)(val * (float)h);
+
+                    // Color gradient: bottom=primary, top=brighter/different
+                    float t = (float)y / (float)(h - 1); // 0 at bottom, 1 at top
+                    int r, g, b;
+                    if (t > 0.7f) {
+                        // Top: reddish peak
+                        r = 220; g = 80; b = 80;
+                    } else if (t > 0.4f) {
+                        // Middle: yellow
+                        r = 220; g = 180; b = 30;
+                    } else {
+                        // Bottom: user color
+                        r = self->color_r;
+                        g = self->color_g;
+                        b = self->color_b;
+                    }
+
+                    for (int w2 = 0; w2 < bw; w2++) {
+                        if (y < bar_h) {
+                            // Filled - top bar gets a bright cap
+                            if (y == bar_h - 1) {
+                                p += snprintf(buf + p, sizeof(buf) - p,
+                                    "\033[38;2;255;255;255m▄\033[0m");
+                            } else {
+                                p += snprintf(buf + p, sizeof(buf) - p,
+                                    "\033[38;2;%d;%d;%dm█\033[0m", r, g, b);
+                            }
+                        } else {
+                            p += snprintf(buf + p, sizeof(buf) - p,
+                                "\033[38;2;35;35;40m░\033[0m");
+                        }
+                    }
+                    // Gap between bars
+                    p += snprintf(buf + p, sizeof(buf) - p, " ");
+                }
+                p += snprintf(buf + p, sizeof(buf) - p, "\n");
+            }
+
+            // Draw bottom line
+            for (int x = 0; x < self->count; x++) {
+                for (int w2 = 0; w2 < bw; w2++)
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;60;60;70m▔\033[0m");
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\n");
+
+            // Draw labels if provided
+            if (lbls) {
+                for (int x = 0; x < self->count; x++) {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;120;120;140m%-*s \033[0m", bw, lbls[x]);
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

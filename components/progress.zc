@@ -1,0 +1,68 @@
+import "std/string.zc"
+import "../core/style.zc"
+
+include <stdio.h>
+include <string.h>
+
+struct Progress {
+    width: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    show_percent: bool,
+}
+
+impl Progress {
+    fn new(width: int) -> Progress {
+        let p: Progress;
+        p.width = width;
+        p.color_r = -1;
+        p.show_percent = false;
+        return p;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Progress {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+    
+    fn show_percent(self, show: bool) -> Progress {
+        self.show_percent = show;
+        return self;
+    }
+
+    fn view(self, percent: float) -> String {
+        let filled = (int)(percent * (float)self.width);
+        if filled > self.width { filled = self.width; }
+        if filled < 0 { filled = 0; }
+        
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            if (self->color_r != -1) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm", self->color_r, self->color_g, self->color_b);
+            }
+            
+            for (int i = 0; i < filled; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "█");
+            }
+            
+            if (self->color_r != -1) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;60;60;60m"); // Dim color for unfilled
+            }
+            for (int i = filled; i < self->width; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "░");
+            }
+            
+            if (self->show_percent) {
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[0m\033[1m%3d%%\033[0m", (int)(percent * 100.0));
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+            }
+        }
+        
+        return String::new((char*)buf);
+    }
+}

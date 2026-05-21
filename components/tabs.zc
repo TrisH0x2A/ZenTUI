@@ -1,0 +1,41 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Tabs {
+    tabs: void*, // char**
+    count: int,
+    active: int,
+}
+
+impl Tabs {
+    fn new(tabs: void*, count: int) -> Tabs {
+        let t: Tabs;
+        t.tabs = tabs;
+        t.count = count;
+        t.active = 0;
+        return t;
+    }
+    
+    fn set_active(self, index: int) {
+        if index >= 0 && index < self.count {
+            self.active = index;
+        }
+    }
+    
+    fn view(self) -> String {
+        let buf: char[2048];
+        raw {
+            int p = 0;
+            char** tabs = (char**)self->tabs;
+            
+            for (int i = 0; i < self->count; i++) {
+                if (i == self->active) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;0;255;255m\033[1m[ %s ]\033[0m ", tabs[i]);
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;100;100;100m  %s   \033[0m ", tabs[i]);
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

@@ -1,0 +1,83 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Calendar {
+    month: int, // 1-12
+    year: int,
+    focused_day: int, // 1-31
+    focused: bool,
+}
+
+impl Calendar {
+    fn new(month: int, year: int) -> Calendar {
+        let c: Calendar;
+        c.month = month;
+        c.year = year;
+        c.focused_day = 15; // default center
+        c.focused = false;
+        return c;
+    }
+
+    fn focus(self, f: bool) -> Calendar {
+        self.focused = f;
+        return self;
+    }
+
+    fn handle_key(self, key: int) {
+        if !self.focused { return; }
+        if key == 1003 { // Left
+            self.focused_day = self.focused_day - 1;
+            if self.focused_day < 1 { self.focused_day = 1; }
+        } else if key == 1004 { // Right
+            self.focused_day = self.focused_day + 1;
+            if self.focused_day > 31 { self.focused_day = 31; }
+        } else if key == 1001 { // Up
+            self.focused_day = self.focused_day - 7;
+            if self.focused_day < 1 { self.focused_day = 1; }
+        } else if key == 1002 { // Down
+            self.focused_day = self.focused_day + 7;
+            if self.focused_day > 31 { self.focused_day = 31; }
+        }
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            char* months[] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+            int m_idx = self->month - 1;
+            if (m_idx < 0) m_idx = 0;
+            if (m_idx > 11) m_idx = 11;
+
+            // Header
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;40;50;70m\033[38;2;255;255;255m\033[1m      %s %d      \033[0m\n", months[m_idx], self->year);
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;120;140;180m Su Mo Tu We Th Fr Sa \033[0m\n");
+
+            // Days (simplified fixed layout for demo)
+            int day_counter = 1;
+            int start_offset = 3; // Example: start on Wed
+
+            for (int r = 0; r < 5; r++) {
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+                for (int c = 0; c < 7; c++) {
+                    if (r == 0 && c < start_offset) {
+                        p += snprintf(buf + p, sizeof(buf) - p, "   ");
+                    } else if (day_counter > 31) {
+                        p += snprintf(buf + p, sizeof(buf) - p, "   ");
+                    } else {
+                        if (self->focused && day_counter == self->focused_day) {
+                            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;100;160;255m\033[38;2;0;0;0m%2d \033[0m", day_counter);
+                        } else if (!self->focused && day_counter == self->focused_day) {
+                            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;60;80;120m\033[38;2;200;200;200m%2d \033[0m", day_counter);
+                        } else {
+                            p += snprintf(buf + p, sizeof(buf) - p, "%2d ", day_counter);
+                        }
+                        day_counter++;
+                    }
+                }
+                if (r < 4) p += snprintf(buf + p, sizeof(buf) - p, "\n");
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

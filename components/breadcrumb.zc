@@ -1,0 +1,54 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Breadcrumb {
+    items: void*, // char**
+    count: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    separator: char*,
+}
+
+impl Breadcrumb {
+    fn new(items: void*, count: int) -> Breadcrumb {
+        let b: Breadcrumb;
+        b.items = items;
+        b.count = count;
+        b.color_r = 100;
+        b.color_g = 160;
+        b.color_b = 255;
+        b.separator = " › ";
+        return b;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Breadcrumb {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[2048];
+        raw {
+            int p = 0;
+            char** items = (char**)self->items;
+            int r = self->color_r, g = self->color_g, b = self->color_b;
+
+            for (int i = 0; i < self->count; i++) {
+                if (i == self->count - 1) {
+                    // Last item: active/bright
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;%d;%d;%dm\033[1m%s\033[0m", r, g, b, items[i]);
+                } else {
+                    // Earlier items: dim
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;%d;%d;%dm%s\033[0m\033[38;2;60;60;80m%s\033[0m",
+                        r/2, g/2, b/2, items[i], self->separator);
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

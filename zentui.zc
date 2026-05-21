@@ -1,0 +1,58 @@
+import "core/message.zc"
+import "core/program.zc"
+import "core/style.zc"
+
+// Layout
+import "components/layout.zc"
+import "components/panel.zc"
+import "components/header.zc"
+import "components/footer.zc"
+import "components/separator.zc"
+import "components/accordion.zc"
+import "components/modal.zc"
+
+// Inputs
+import "components/button.zc"
+import "components/checkbox.zc"
+import "components/toggle.zc"
+import "components/text_input.zc"
+import "components/password_input.zc"
+import "components/number_input.zc"
+import "components/select.zc"
+import "components/color_picker.zc"
+import "components/calendar.zc"
+
+// Display
+import "components/gauge.zc"
+import "components/slider.zc"
+import "components/progress.zc"
+import "components/spinner.zc"
+import "components/badge.zc"
+import "components/tag.zc"
+import "components/alert.zc"
+import "components/tooltip.zc"
+import "components/keybind.zc"
+
+// Data
+import "components/list.zc"
+import "components/table.zc"
+import "components/scroll_area.zc"
+import "components/tabs.zc"
+import "components/bar_chart.zc"
+import "components/line_chart.zc"
+
+// Navigation
+import "components/menu.zc"
+import "components/breadcrumb.zc"
+import "components/tree_view.zc"
+import "components/file_browser.zc"
+
+// Audio / ZTune
+import "components/visualizer.zc"
+import "components/vu_meter.zc"
+import "components/equalizer.zc"
+import "components/waveform.zc"
+import "components/knob.zc"
+
+// Zentui - A modern TUI component library for Zen C
+// Arrow key codes: 1001=Up 1002=Down 1003=Left 1004=Right

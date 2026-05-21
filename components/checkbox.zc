@@ -1,0 +1,41 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Checkbox {
+    label: char*,
+    checked: bool,
+    focused: bool,
+}
+
+impl Checkbox {
+    fn new(label: char*, checked: bool) -> Checkbox {
+        let c: Checkbox;
+        c.label = label;
+        c.checked = checked;
+        c.focused = false;
+        return c;
+    }
+    
+    fn focus(self, f: bool) -> Checkbox {
+        self.focused = f;
+        return self;
+    }
+    
+    fn toggle(self) {
+        self.checked = !self.checked;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            char* box_str = self->checked ? "[x]" : "[ ]";
+            
+            if (self->focused) {
+                snprintf(buf, sizeof(buf), "\033[38;2;255;255;0m\033[1m> %s %s\033[0m", box_str, self->label);
+            } else {
+                snprintf(buf, sizeof(buf), "  \033[38;2;150;150;150m%s %s\033[0m", box_str, self->label);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

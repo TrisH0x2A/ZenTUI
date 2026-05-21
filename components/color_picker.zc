@@ -1,0 +1,71 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct ColorPicker {
+    r: int,
+    g: int,
+    b: int,
+    focused: bool,
+    hovered_chan: int, // 0 = R, 1 = G, 2 = B
+}
+
+impl ColorPicker {
+    fn new(r: int, g: int, b: int) -> ColorPicker {
+        let c: ColorPicker;
+        c.r = r;
+        c.g = g;
+        c.b = b;
+        c.focused = false;
+        c.hovered_chan = 0;
+        return c;
+    }
+
+    fn focus(self, f: bool) -> ColorPicker {
+        self.focused = f;
+        return self;
+    }
+
+    fn handle_key(self, key: int) {
+        if !self.focused { return; }
+        if key == 1003 { // Left
+            self.hovered_chan = (self.hovered_chan - 1 + 3) % 3;
+        } else if key == 1004 { // Right
+            self.hovered_chan = (self.hovered_chan + 1) % 3;
+        } else if key == 1001 { // Up
+            if self.hovered_chan == 0 { self.r = self.r + 8; if self.r > 255 { self.r = 255; } }
+            if self.hovered_chan == 1 { self.g = self.g + 8; if self.g > 255 { self.g = 255; } }
+            if self.hovered_chan == 2 { self.b = self.b + 8; if self.b > 255 { self.b = 255; } }
+        } else if key == 1002 { // Down
+            if self.hovered_chan == 0 { self.r = self.r - 8; if self.r < 0 { self.r = 0; } }
+            if self.hovered_chan == 1 { self.g = self.g - 8; if self.g < 0 { self.g = 0; } }
+            if self.hovered_chan == 2 { self.b = self.b - 8; if self.b < 0 { self.b = 0; } }
+        }
+    }
+
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            int p = 0;
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;%d;%d;%dm      \033[0m ", self->r, self->g, self->b);
+
+            if (self->focused && self->hovered_chan == 0) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;80;30;30m\033[38;2;255;100;100m R:%3d \033[0m", self->r);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;255;100;100m R:%3d \033[0m", self->r);
+            }
+
+            if (self->focused && self->hovered_chan == 1) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;30;80;30m\033[38;2;100;255;100m G:%3d \033[0m", self->g);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;100;255;100m G:%3d \033[0m", self->g);
+            }
+
+            if (self->focused && self->hovered_chan == 2) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;30;40;80m\033[38;2;100;160;255m B:%3d \033[0m", self->b);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;100;160;255m B:%3d \033[0m", self->b);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

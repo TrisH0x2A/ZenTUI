@@ -1,0 +1,68 @@
+import "std/string.zc"
+include <stdio.h>
+
+// Badge variants
+// 0 = default (gray)
+// 1 = success (green)
+// 2 = warning (yellow)
+// 3 = error (red)
+// 4 = info (blue)
+// 5 = custom RGB
+
+struct Badge {
+    text: char*,
+    variant: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Badge {
+    fn new(text: char*, variant: int) -> Badge {
+        let b: Badge;
+        b.text = text;
+        b.variant = variant;
+        b.color_r = 180;
+        b.color_g = 180;
+        b.color_b = 180;
+        return b;
+    }
+
+    fn custom(text: char*, r: int, g: int, b_val: int) -> Badge {
+        let b: Badge;
+        b.text = text;
+        b.variant = 5;
+        b.color_r = r;
+        b.color_g = g;
+        b.color_b = b_val;
+        return b;
+    }
+
+    fn view(self) -> String {
+        let buf: char[512];
+        raw {
+            int r, g, b;
+            char* icon;
+            switch (self->variant) {
+                case 1: r=50;  g=200; b=80;  icon="●"; break; // success
+                case 2: r=220; g=180; b=30;  icon="●"; break; // warning
+                case 3: r=220; g=60;  b=60;  icon="●"; break; // error
+                case 4: r=60;  g=140; b=220; icon="●"; break; // info
+                case 5: r=self->color_r; g=self->color_g; b=self->color_b; icon="◆"; break;
+                default: r=120; g=120; b=120; icon="○"; break;
+            }
+            snprintf(buf, sizeof(buf),
+                "\033[48;2;%d;%d;%dm\033[38;2;255;255;255m\033[1m %s %s \033[0m",
+                r/4, g/4, b/4,   // very dark bg
+                icon, self->text);
+            // Add colored dot with matching color
+            char tmp[512];
+            snprintf(tmp, sizeof(tmp),
+                "\033[38;2;%d;%d;%dm%s\033[0m \033[48;2;30;30;40m\033[38;2;%d;%d;%dm %s \033[0m",
+                r, g, b, icon,
+                r, g, b, self->text);
+            snprintf(buf, sizeof(buf), "%s", tmp);
+        }
+        return String::new((char*)buf);
+    }
+}

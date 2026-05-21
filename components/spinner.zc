@@ -1,0 +1,65 @@
+import "std/string.zc"
+import "../core/style.zc"
+
+include <stdio.h>
+include <string.h>
+
+struct Spinner {
+    frames: void*, // char**
+    frame_count: int,
+    current: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Spinner {
+    fn new_dots() -> Spinner {
+        let s: Spinner;
+        raw {
+            static char* dots[] = {"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
+            s.frames = (void*)dots;
+            s.frame_count = 10;
+        }
+        s.current = 0;
+        s.color_r = -1;
+        return s;
+    }
+
+    fn new_line() -> Spinner {
+        let s: Spinner;
+        raw {
+            static char* lines[] = {"-", "\\", "|", "/"};
+            s.frames = (void*)lines;
+            s.frame_count = 4;
+        }
+        s.current = 0;
+        s.color_r = -1;
+        return s;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Spinner {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn tick(self) {
+        self.current = (self.current + 1) % self.frame_count;
+    }
+
+    fn view(self) -> String {
+        let buf: char[128];
+        raw {
+            char** frames = (char**)self->frames;
+            if (self->color_r != -1) {
+                snprintf(buf, sizeof(buf), "\033[38;2;%d;%d;%dm%s\033[0m", 
+                    self->color_r, self->color_g, self->color_b, frames[self->current]);
+            } else {
+                snprintf(buf, sizeof(buf), "%s", frames[self->current]);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

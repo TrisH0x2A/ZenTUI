@@ -1,0 +1,78 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct TextInput {
+    buffer: char*,
+    len: int,
+    max_len: int,
+    prompt: char*,
+    focused: bool,
+    width: int,
+}
+
+impl TextInput {
+    fn new(buffer: char*, max_len: int, prompt: char*, width: int) -> TextInput {
+        let t: TextInput;
+        t.buffer = buffer;
+        t.len = 0;
+        t.max_len = max_len;
+        t.prompt = prompt;
+        t.focused = false;
+        t.width = width;
+        
+        raw {
+            if (buffer) {
+                t.len = strlen(buffer);
+            }
+        }
+        return t;
+    }
+    
+    fn focus(self, f: bool) -> TextInput {
+        self.focused = f;
+        return self;
+    }
+    
+    fn handle_key(self, _key: int) {
+        if !self.focused { return; }
+        
+        raw {
+            int key = _key;
+            if (key == 127 || key == 8) { // Backspace
+                if (self->len > 0) {
+                    self->len--;
+                    self->buffer[self->len] = '\0';
+                }
+            } else if (key >= 32 && key <= 126) { // Printable ASCII
+                if (self->len < self->max_len - 1) {
+                    self->buffer[self->len] = (char)key;
+                    self->len++;
+                    self->buffer[self->len] = '\0';
+                }
+            }
+        }
+    }
+    
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int buf_len = self->len;
+            int space_left = self->width - buf_len - 1; // -1 for cursor
+            if (space_left < 0) space_left = 0;
+            
+            if (self->focused) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[1m\033[38;2;255;255;0m%s\033[0m \033[48;2;50;50;50m%s\033[48;2;255;255;255m \033[48;2;50;50;50m", 
+                    self->prompt, self->buffer);
+                for (int i = 0; i < space_left; i++) p += snprintf(buf + p, sizeof(buf) - p, " ");
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;100;100;100m%s \033[48;2;30;30;30m%s ", 
+                    self->prompt, self->buffer);
+                for (int i = 0; i < space_left; i++) p += snprintf(buf + p, sizeof(buf) - p, " ");
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

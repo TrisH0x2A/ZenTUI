@@ -1,0 +1,136 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Modal {
+    title: char*,
+    content: char*,
+    width: int,
+    height: int,
+    btn_ok: char*,
+    btn_cancel: char*,
+    focused_btn: int, // 0 = None, 1 = OK, 2 = Cancel
+}
+
+impl Modal {
+    fn new(title: char*, content: char*, width: int, height: int) -> Modal {
+        let m: Modal;
+        m.title = title;
+        m.content = content;
+        m.width = width;
+        m.height = height;
+        m.btn_ok = "OK";
+        m.btn_cancel = "Cancel";
+        m.focused_btn = 1;
+        return m;
+    }
+
+    fn with_buttons(self, ok: char*, cancel: char*) -> Modal {
+        self.btn_ok = ok;
+        self.btn_cancel = cancel;
+        return self;
+    }
+
+    fn focus_btn(self, btn: int) -> Modal {
+        self.focused_btn = btn;
+        return self;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int w = self->width;
+            int h = self->height;
+            
+            // Top border
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m╭");
+            for (int i = 0; i < w - 2; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "╮\033[0m\n");
+
+            // Title
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m│\033[0m");
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;30;40;60m\033[38;2;255;255;255m\033[1m %-*s \033[0m", w - 4, self->title);
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m│\033[0m\n");
+
+            // Separator
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m├");
+            for (int i = 0; i < w - 2; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "┤\033[0m\n");
+
+            // Content area
+            char content_copy[1024];
+            strncpy(content_copy, self->content, sizeof(content_copy) - 1);
+            content_copy[sizeof(content_copy) - 1] = '\0';
+            
+            char* lines[20];
+            int line_count = 0;
+            char* token = strtok(content_copy, "\n");
+            while (token != NULL && line_count < 20) {
+                lines[line_count++] = token;
+                token = strtok(NULL, "\n");
+            }
+            
+            int content_lines = h - 6;
+            if (content_lines < line_count) content_lines = line_count;
+            if (content_lines < 1) content_lines = 1;
+
+            int start_y = (content_lines - line_count) / 2; // Center vertically
+            
+            for (int i = 0; i < content_lines; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m│\033[0m\033[48;2;20;25;35m  "); // 2 spaces left
+                
+                int line_idx = i - start_y;
+                if (line_idx >= 0 && line_idx < line_count) {
+                    char* line = lines[line_idx];
+                    int len = (int)strlen(line);
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;200;200;200m%s", line);
+                    for (int s = len; s < w - 6; s++) p += snprintf(buf + p, sizeof(buf) - p, " "); // pad to w-6
+                } else {
+                    for (int s = 0; s < w - 6; s++) p += snprintf(buf + p, sizeof(buf) - p, " "); // pad to w-6
+                }
+                p += snprintf(buf + p, sizeof(buf) - p, "  \033[0m\033[38;2;80;100;140m│\033[0m\n"); // 2 spaces right
+            }
+
+            // Buttons area
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m│\033[0m\033[48;2;20;25;35m");
+            
+            int btn_space = w - 2;
+            int cancel_len = (int)strlen(self->btn_cancel) + 4;
+            int ok_len = (int)strlen(self->btn_ok) + 4;
+            int padding = btn_space - (cancel_len + ok_len + 4); // 2 spaces between, 2 spaces right
+
+            for (int i = 0; i < padding; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            }
+
+            if (self->focused_btn == 2) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;100;100;120m\033[38;2;255;255;255m[ %s ]\033[0m\033[48;2;20;25;35m", self->btn_cancel);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;150;150;150m[ %s ]\033[0m\033[48;2;20;25;35m", self->btn_cancel);
+            }
+
+            p += snprintf(buf + p, sizeof(buf) - p, "  ");
+
+            if (self->focused_btn == 1) {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;50;120;200m\033[38;2;255;255;255m[ %s ]\033[0m\033[48;2;20;25;35m", self->btn_ok);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;150;150;150m[ %s ]\033[0m\033[48;2;20;25;35m", self->btn_ok);
+            }
+
+            p += snprintf(buf + p, sizeof(buf) - p, "  \033[0m\033[38;2;80;100;140m│\033[0m\n");
+
+            // Bottom border
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;80;100;140m╰");
+            for (int i = 0; i < w - 2; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "╯\033[0m");
+        }
+        return String::new((char*)buf);
+    }
+}

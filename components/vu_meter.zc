@@ -1,0 +1,102 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct VuMeter {
+    width: int,
+    left_val: float,
+    right_val: float,
+    peak_left: float,
+    peak_right: float,
+    show_peak: bool,
+}
+
+impl VuMeter {
+    fn new(width: int) -> VuMeter {
+        let v: VuMeter;
+        v.width = width;
+        v.left_val = 0.0;
+        v.right_val = 0.0;
+        v.peak_left = 0.0;
+        v.peak_right = 0.0;
+        v.show_peak = true;
+        return v;
+    }
+
+    fn set_levels(self, left: float, right: float) {
+        self.left_val = left;
+        self.right_val = right;
+        // Track peaks
+        if left > self.peak_left { self.peak_left = left; }
+        if right > self.peak_right { self.peak_right = right; }
+    }
+
+    fn decay_peaks(self) {
+        self.peak_left = self.peak_left - 0.02;
+        self.peak_right = self.peak_right - 0.02;
+        if self.peak_left < self.left_val { self.peak_left = self.left_val; }
+        if self.peak_right < self.right_val { self.peak_right = self.right_val; }
+        if self.peak_left < 0.0 { self.peak_left = 0.0; }
+        if self.peak_right < 0.0 { self.peak_right = 0.0; }
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int w = self->width;
+
+            // Render one channel bar
+            // Color: green 0-70%, yellow 70-90%, red 90-100%
+            for (int chan = 0; chan < 2; chan++) {
+                float val = (chan == 0) ? self->left_val : self->right_val;
+                float peak = (chan == 0) ? self->peak_left : self->peak_right;
+                char* label = (chan == 0) ? "L" : "R";
+
+                if (val < 0.0f) val = 0.0f;
+                if (val > 1.0f) val = 1.0f;
+                if (peak > 1.0f) peak = 1.0f;
+
+                int filled = (int)(val * (float)w);
+                int peak_pos = (int)(peak * (float)w);
+                if (peak_pos >= w) peak_pos = w - 1;
+
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    " \033[38;2;180;180;180m%s \033[0m", label);
+
+                for (int i = 0; i < w; i++) {
+                    float t = (float)i / (float)(w - 1);
+                    int r, g, b;
+                    if (t < 0.7f) {
+                        // Green zone
+                        r = 20; g = 200; b = 80;
+                    } else if (t < 0.9f) {
+                        // Yellow zone
+                        r = 220; g = 200; b = 30;
+                    } else {
+                        // Red zone
+                        r = 220; g = 50; b = 50;
+                    }
+
+                    if (i == peak_pos && self->show_peak) {
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            "\033[38;2;255;255;255m\033[1m▎\033[0m");
+                    } else if (i < filled) {
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            "\033[38;2;%d;%d;%dm▰\033[0m", r, g, b);
+                    } else {
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            "\033[38;2;40;40;40m▱\033[0m");
+                    }
+                }
+                // Percentage
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    " \033[38;2;140;140;140m%3d%%\033[0m",
+                    (int)(val * 100.0f));
+
+                if (chan == 0)
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

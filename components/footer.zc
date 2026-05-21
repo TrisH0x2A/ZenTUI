@@ -1,0 +1,36 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Footer {
+    text: char*,
+    width: int,
+}
+
+impl Footer {
+    fn new(text: char*, width: int) -> Footer {
+        let f: Footer;
+        f.text = text;
+        f.width = width;
+        return f;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            int t_len = self->text ? strlen(self->text) : 0;
+            int padding = self->width - t_len - 2;
+            if (padding < 0) padding = 0;
+            
+            int p = 0;
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;30;30;30m\033[38;2;150;150;150m %s ", self->text ? self->text : "");
+            
+            for (int i = 0; i < padding; i++) {
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            }
+            
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[0m");
+        }
+        return String::new((char*)buf);
+    }
+}

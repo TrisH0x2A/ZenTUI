@@ -1,0 +1,62 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct FileBrowser {
+    files: void*, // char**
+    types: void*, // int* (0=file, 1=dir)
+    count: int,
+    selected: int,
+    focused: bool,
+    width: int,
+}
+
+impl FileBrowser {
+    fn new(files: void*, types: void*, count: int, width: int) -> FileBrowser {
+        let f: FileBrowser;
+        f.files = files;
+        f.types = types;
+        f.count = count;
+        f.selected = 0;
+        f.focused = false;
+        f.width = width;
+        return f;
+    }
+
+    fn focus(self, f: bool) -> FileBrowser {
+        self.focused = f;
+        return self;
+    }
+
+    fn handle_key(self, key: int) {
+        if !self.focused { return; }
+        if key == 1001 { // Up
+            self.selected = (self.selected - 1 + self.count) % self.count;
+        } else if key == 1002 { // Down
+            self.selected = (self.selected + 1) % self.count;
+        }
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            char** fs = (char**)self->files;
+            int* ts = (int*)self->types;
+            int w = self->width;
+
+            for (int i = 0; i < self->count; i++) {
+                int is_sel = (i == self->selected);
+                char* icon = ts[i] == 1 ? "📁" : "📄";
+                
+                if (is_sel && self->focused) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;40;80;140m\033[38;2;255;255;255m %s %-*s \033[0m\n", icon, w - 4, fs[i]);
+                } else if (is_sel && !self->focused) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\033[48;2;40;50;70m\033[38;2;200;200;200m %s %-*s \033[0m\n", icon, w - 4, fs[i]);
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p, " %s \033[38;2;160;160;180m%-*s\033[0m \n", icon, w - 4, fs[i]);
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

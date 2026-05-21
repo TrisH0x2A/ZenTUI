@@ -1,0 +1,106 @@
+import "std/string.zc"
+include <stdio.h>
+include <math.h>
+
+struct Waveform {
+    data: void*,  // float* samples, -1.0 to 1.0
+    count: int,
+    width: int,
+    height: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+    playhead: float, // 0.0-1.0 position
+}
+
+impl Waveform {
+    fn new(data: void*, count: int, width: int, height: int) -> Waveform {
+        let w: Waveform;
+        w.data = data;
+        w.count = count;
+        w.width = width;
+        w.height = height;
+        w.color_r = 100;
+        w.color_g = 200;
+        w.color_b = 255;
+        w.playhead = 0.0;
+        return w;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Waveform {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn set_playhead(self, pos: float) {
+        self.playhead = pos;
+    }
+
+    fn view(self) -> String {
+        let buf: char[16384];
+        raw {
+            int p = 0;
+            float* samples = (float*)self->data;
+            int half_h = self->height / 2;
+            int playhead_x = (int)(self->playhead * (float)self->width);
+
+            // Render height rows
+            for (int y = self->height - 1; y >= 0; y--) {
+                for (int x = 0; x < self->width; x++) {
+                    // Map x to sample index
+                    int si = (int)((float)x / (float)self->width * (float)self->count);
+                    if (si >= self->count) si = self->count - 1;
+                    float s = samples[si];
+                    if (s < -1.0f) s = -1.0f;
+                    if (s > 1.0f) s = 1.0f;
+
+                    // Convert sample to vertical extent
+                    int sample_top = half_h + (int)(s * (float)half_h);
+                    int sample_bot = half_h - (int)(s * (float)half_h);
+                    if (sample_top < sample_bot) {
+                        int tmp = sample_top; sample_top = sample_bot; sample_bot = tmp;
+                    }
+
+                    int is_playhead = (x == playhead_x);
+                    int in_wave = (y >= sample_bot && y <= sample_top);
+                    int is_center = (y == half_h);
+
+                    if (is_playhead) {
+                        if (y == self->height - 1) {
+                            p += snprintf(buf + p, sizeof(buf) - p,
+                                "\033[38;2;255;255;100m▾\033[0m");
+                        } else {
+                            p += snprintf(buf + p, sizeof(buf) - p,
+                                "\033[38;2;255;255;100m│\033[0m");
+                        }
+                    } else if (in_wave) {
+                        // Wave color: brighter at center, dimmer at edges
+                        float brightness = 1.0f - (float)abs(y - half_h) / (float)half_h * 0.5f;
+                        int r = (int)(self->color_r * brightness);
+                        int g = (int)(self->color_g * brightness);
+                        int b = (int)(self->color_b * brightness);
+                        // Played portion dimmer
+                        if (x < playhead_x) { r /= 2; g /= 2; b /= 2; }
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            "\033[38;2;%d;%d;%dm█\033[0m", r, g, b);
+                    } else if (is_center) {
+                        if (x < playhead_x) {
+                            p += snprintf(buf + p, sizeof(buf) - p,
+                                "\033[38;2;60;60;70m─\033[0m");
+                        } else {
+                            p += snprintf(buf + p, sizeof(buf) - p,
+                                "\033[38;2;50;50;60m─\033[0m");
+                        }
+                    } else {
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    }
+                }
+                if (y > 0)
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

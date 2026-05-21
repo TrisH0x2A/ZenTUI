@@ -1,0 +1,44 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Visualizer {
+    heights: int*,
+    count: int,
+    max_height: int,
+}
+
+impl Visualizer {
+    fn new(heights: int*, count: int, max_height: int) -> Visualizer {
+        let v: Visualizer;
+        v.heights = heights;
+        v.count = count;
+        v.max_height = max_height;
+        return v;
+    }
+    
+    fn view(self) -> String {
+        let buf: char[8192];
+        raw {
+            int p = 0;
+            // Iterate from top to bottom
+            for (int y = self->max_height - 1; y >= 0; y--) {
+                for (int x = 0; x < self->count; x++) {
+                    int h = self->heights[x];
+                    if (h > y) {
+                        // Apply vertical gradient color
+                        int r = 0;
+                        int g = 255 - (y * 255 / self->max_height);
+                        int b = 255;
+                        p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;%d;%d;%dm█\033[0m", r, g, b);
+                    } else {
+                        p += snprintf(buf + p, sizeof(buf) - p, " ");
+                    }
+                }
+                if (y > 0) {
+                    p += snprintf(buf + p, sizeof(buf) - p, "\n");
+                }
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

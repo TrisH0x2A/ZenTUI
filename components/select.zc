@@ -1,0 +1,186 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+struct Select {
+    options: void*, // char**
+    count: int,
+    selected: int,
+    hovered: int,
+    open: bool,
+    focused: bool,
+    label: char*,
+    width: int,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Select {
+    fn new(label: char*, options: void*, count: int, width: int) -> Select {
+        let s: Select;
+        s.label = label;
+        s.options = options;
+        s.count = count;
+        s.selected = 0;
+        s.hovered = 0;
+        s.open = false;
+        s.focused = false;
+        s.width = width;
+        s.color_r = 100;
+        s.color_g = 160;
+        s.color_b = 255;
+        return s;
+    }
+
+    fn focus(self, f: bool) -> Select {
+        self.focused = f;
+        return self;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Select {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    // Self-contained key handler — no need for separate confirm() call
+    // Space        → open/close
+    // Enter (13)   → when open: confirm selection and close
+    //              → when closed: open
+    // Up (1001)    → move hover up
+    // Down (1002)  → move hover down
+    // Escape (27)  → close without confirming
+    fn handle_key(self, key: int) {
+        if !self.focused { return; }
+
+        if key == ' ' {
+            // Space always toggles open/close
+            if self.open {
+                // Close without confirming
+                self.open = false;
+            } else {
+                self.open = true;
+                self.hovered = self.selected;
+            }
+        } else if key == 13 || key == 10 { // Enter
+            if self.open {
+                // Confirm the hovered item and close
+                self.selected = self.hovered;
+                self.open = false;
+            } else {
+                // Open
+                self.open = true;
+                self.hovered = self.selected;
+            }
+        } else if self.open {
+            if key == 1001 { // Up
+                self.hovered = (self.hovered - 1 + self.count) % self.count;
+            } else if key == 1002 { // Down
+                self.hovered = (self.hovered + 1) % self.count;
+            } else if key == 27 { // Escape - close without confirming
+                self.open = false;
+            }
+        }
+    }
+
+    // Returns the text of the currently selected option
+    fn selected_text(self) -> char* {
+        let result: char* = NULL;
+        raw {
+            char** opts = (char**)self->options;
+            result = opts[self->selected];
+        }
+        return result;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            char** opts = (char**)self->options;
+            int w = self->width;
+            int r = self->color_r, g = self->color_g, b = self->color_b;
+
+            // Label
+            if (self->focused) {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm\033[1m%s\033[0m ", r, g, b, self->label);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;100;100;120m%s\033[0m ", self->label);
+            }
+
+            if (!self->focused && !self->open) {
+                // Unfocused — plain display
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[48;2;22;22;28m\033[38;2;120;120;140m %-*s \033[38;2;70;70;90m▾\033[0m\033[48;2;22;22;28m \033[0m",
+                    w - 4, opts[self->selected]);
+
+            } else if (self->focused && !self->open) {
+                // Focused, closed — highlighted box with glow border
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[48;2;18;30;55m\033[38;2;%d;%d;%dm %-*s \033[1m▾\033[0m\033[48;2;18;30;55m \033[0m",
+                    r, g, b, w - 4, opts[self->selected]);
+
+            } else {
+                // Open — show selected + dropdown list
+                // Header row (closed-looking but with up arrow)
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[48;2;18;30;55m\033[38;2;%d;%d;%dm %-*s \033[1m▲\033[0m\033[48;2;18;30;55m \033[0m\n",
+                    r, g, b, w - 4, opts[self->selected]);
+
+                // Top border of dropdown
+                int inner_w = w + 2;
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[38;2;50;70;110m╭");
+                for (int i = 0; i < inner_w; i++)
+                    p += snprintf(buf + p, sizeof(buf) - p, "─");
+                p += snprintf(buf + p, sizeof(buf) - p, "╮\033[0m\n");
+
+                // Items
+                for (int i = 0; i < self->count; i++) {
+                    int is_hov = (i == self->hovered);
+                    int is_sel = (i == self->selected);
+
+                    if (is_hov) {
+                        // Highlighted row
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            " \033[38;2;50;70;110m│\033[0m"
+                            "\033[48;2;20;40;80m\033[38;2;%d;%d;%dm"
+                            " ▶ %-*s \033[0m"
+                            "\033[38;2;50;70;110m│\033[0m\n",
+                            r, g, b, inner_w - 4, opts[i]);
+                    } else if (is_sel) {
+                        // Currently selected (not hovered)
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            " \033[38;2;50;70;110m│\033[0m"
+                            "\033[38;2;%d;%d;%dm"
+                            " ✓ %-*s \033[0m"
+                            "\033[38;2;50;70;110m│\033[0m\n",
+                            r/2, g/2, b/2, inner_w - 4, opts[i]);
+                    } else {
+                        // Normal item
+                        p += snprintf(buf + p, sizeof(buf) - p,
+                            " \033[38;2;50;70;110m│\033[0m"
+                            "\033[38;2;160;160;180m"
+                            "   %-*s \033[0m"
+                            "\033[38;2;50;70;110m│\033[0m\n",
+                            inner_w - 4, opts[i]);
+                    }
+                }
+
+                // Bottom border + hint
+                p += snprintf(buf + p, sizeof(buf) - p, " \033[38;2;50;70;110m╰");
+                for (int i = 0; i < inner_w; i++)
+                    p += snprintf(buf + p, sizeof(buf) - p, "─");
+                p += snprintf(buf + p, sizeof(buf) - p, "╯\033[0m\n");
+
+                // Inline hint
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    " \033[38;2;70;70;90m↑↓ navigate  Enter confirm  Space cancel\033[0m");
+            }
+        }
+        return String::new((char*)buf);
+    }
+}

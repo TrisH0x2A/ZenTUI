@@ -1,0 +1,85 @@
+import "std/string.zc"
+include <stdio.h>
+include <string.h>
+
+// Alert variants: 0=info, 1=success, 2=warning, 3=error
+struct Alert {
+    title: char*,
+    message: char*,
+    variant: int,
+    width: int,
+}
+
+impl Alert {
+    fn new(variant: int, title: char*, message: char*, width: int) -> Alert {
+        let a: Alert;
+        a.variant = variant;
+        a.title = title;
+        a.message = message;
+        a.width = width;
+        return a;
+    }
+
+    fn view(self) -> String {
+        let buf: char[4096];
+        raw {
+            int p = 0;
+            int r, g, b;
+            char* icon;
+            char* border_ch;
+            switch (self->variant) {
+                case 1: r=50;  g=200; b=80;  icon="✓"; border_ch="┃"; break;
+                case 2: r=220; g=170; b=30;  icon="⚠"; border_ch="┃"; break;
+                case 3: r=220; g=60;  b=60;  icon="✗"; border_ch="┃"; break;
+                default: r=60; g=140; b=220; icon="ℹ"; border_ch="┃"; break;
+            }
+
+            int inner = self->width - 4; // 2 for border+space each side
+
+            // Top border
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm╭", r, g, b);
+            for (int i = 0; i < self->width - 2; i++)
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            p += snprintf(buf + p, sizeof(buf) - p, "╮\033[0m\n");
+
+            // Title row
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm│\033[0m \033[1m\033[38;2;%d;%d;%dm%s %s\033[0m",
+                r, g, b, r, g, b, icon, self->title);
+            // Pad to width
+            int title_spaces = self->width - 5 - (int)strlen(self->title);
+            for (int i = 0; i < title_spaces; i++)
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm│\033[0m\n", r, g, b);
+
+            // Divider
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm│\033[38;2;%d;%d;%dm",
+                r, g, b, r/3, g/3, b/3);
+            for (int i = 0; i < self->width - 2; i++)
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm│\033[0m\n", r, g, b);
+
+            // Message row
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm│\033[0m \033[38;2;200;200;200m%s\033[0m",
+                r, g, b, self->message);
+            int msg_spaces = self->width - 3 - (int)strlen(self->message);
+            for (int i = 0; i < msg_spaces; i++)
+                p += snprintf(buf + p, sizeof(buf) - p, " ");
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm│\033[0m\n", r, g, b);
+
+            // Bottom border
+            p += snprintf(buf + p, sizeof(buf) - p,
+                "\033[38;2;%d;%d;%dm╰", r, g, b);
+            for (int i = 0; i < self->width - 2; i++)
+                p += snprintf(buf + p, sizeof(buf) - p, "─");
+            p += snprintf(buf + p, sizeof(buf) - p, "╯\033[0m");
+        }
+        return String::new((char*)buf);
+    }
+}

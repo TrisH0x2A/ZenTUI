@@ -1,0 +1,126 @@
+import "std/string.zc"
+include <stdio.h>
+
+struct Knob {
+    value: float,    // 0.0 to 1.0
+    min_val: float,
+    max_val: float,
+    label: char*,
+    focused: bool,
+    color_r: int,
+    color_g: int,
+    color_b: int,
+}
+
+impl Knob {
+    fn new(label: char*, initial: float) -> Knob {
+        let k: Knob;
+        k.label = label;
+        k.value = initial;
+        k.min_val = 0.0;
+        k.max_val = 100.0;
+        k.focused = false;
+        k.color_r = 100;
+        k.color_g = 200;
+        k.color_b = 255;
+        return k;
+    }
+
+    fn range(self, lo: float, hi: float) -> Knob {
+        self.min_val = lo;
+        self.max_val = hi;
+        return self;
+    }
+
+    fn color(self, r: int, g: int, b: int) -> Knob {
+        self.color_r = r;
+        self.color_g = g;
+        self.color_b = b;
+        return self;
+    }
+
+    fn focus(self, f: bool) -> Knob {
+        self.focused = f;
+        return self;
+    }
+
+    fn inc(self, step: float) {
+        self.value = self.value + step;
+        if self.value > self.max_val { self.value = self.max_val; }
+    }
+
+    fn dec(self, step: float) {
+        self.value = self.value - step;
+        if self.value < self.min_val { self.value = self.min_val; }
+    }
+
+    fn view(self) -> String {
+        let buf: char[1024];
+        raw {
+            // Normalize 0..1
+            float norm = (self->value - self->min_val) / (self->max_val - self->min_val);
+            if (norm < 0.0f) norm = 0.0f;
+            if (norm > 1.0f) norm = 1.0f;
+
+            // 9-position arc indicator using block chars
+            // Map norm to one of 8 arc positions + center
+            char* arc_chars[] = {"◜", "◝", "◞", "◟", "◜", "◝", "◞", "◟"};
+            // Pointer direction at 8 angles: 
+            // 0=↙ 0.125=← 0.25=↖ 0.375=↑ 0.5=↑ 0.625=↗ 0.75=→ 0.875=↘ 1.0=↘
+            char* pointer_chars[] = {"↙","←","↖","↑","↑","↗","→","↘","↘"};
+            int ptr_idx = (int)(norm * 8.0f);
+            if (ptr_idx > 8) ptr_idx = 8;
+            char* ptr_ch = pointer_chars[ptr_idx];
+
+            int r = self->color_r, g = self->color_g, b = self->color_b;
+            int display_val = (int)self->value;
+
+            // Mini arc bar below knob (9 segments)
+            int filled = (int)(norm * 9.0f);
+
+            int p = 0;
+            // Top of knob
+            if (self->focused) {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm\033[1m╭───╮\033[0m\n", r, g, b);
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm│ \033[38;2;255;255;255m\033[1m%s\033[0m\033[38;2;%d;%d;%dm │\033[0m\n",
+                    r, g, b, ptr_ch, r, g, b);
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm╰───╯\033[0m\n", r, g, b);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;60;60;70m╭───╮\033[0m\n");
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;80;80;90m│ %s │\033[0m\n", ptr_ch);
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;60;60;70m╰───╯\033[0m\n");
+            }
+
+            // Arc bar
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;40;40;50m▁");
+            for (int i = 0; i < 9; i++) {
+                if (i < filled) {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;%d;%d;%dm▄\033[0m", r, g, b);
+                } else {
+                    p += snprintf(buf + p, sizeof(buf) - p,
+                        "\033[38;2;40;40;50m▁\033[0m");
+                }
+            }
+            p += snprintf(buf + p, sizeof(buf) - p, "\033[38;2;40;40;50m▁\033[0m\n");
+
+            // Label + value
+            if (self->focused) {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;%d;%d;%dm\033[1m%-5s\033[0m \033[1m%3d\033[0m",
+                    r, g, b, self->label, display_val);
+            } else {
+                p += snprintf(buf + p, sizeof(buf) - p,
+                    "\033[38;2;120;120;140m%-5s \033[38;2;160;160;180m%3d\033[0m",
+                    self->label, display_val);
+            }
+        }
+        return String::new((char*)buf);
+    }
+}
